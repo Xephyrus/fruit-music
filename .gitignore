@@ -1,0 +1,33 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# build
+dist/
+apps/web/dist/
+services/api/bin/
+*.exe
+*.test
+
+# env
+.env
+.env.local
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Go
+vendor/
+coverage.out
+
+# temp
+tmp/
+*.log
+
+# local device id
+services/api/data/deviceid.txt
+

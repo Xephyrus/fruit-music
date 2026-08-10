@@ -1,0 +1,10 @@
+{
+  "name": "@fruit-music/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node ../../scripts/dev-api.mjs",
+    "build": "node -e \"require('node:fs').mkdirSync('bin',{recursive:true})\" && go build -o bin/server.exe ./cmd/server",
+    "start": "node ../../scripts/dev-api.mjs"
+  }
+}

@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { artistName, coverOf, type Song } from '../api/client'
+
+const props = defineProps<{
+  songs: Song[]
+  /** Optional per-song resume position in seconds */
+  progressMap?: Record<number, number>
+}>()
+const emit = defineEmits<{ play: [song: Song, list: Song[]] }>()
+
+function dur(s: Song) {
+  const ms = s.dt || s.duration || 0
+  if (!ms) return '--:--'
+  const sec = Math.floor(ms / 1000)
+  const m = Math.floor(sec / 60)
+  const r = sec % 60
+  return `${m}:${String(r).padStart(2, '0')}`
+}
+
+function progressLabel(s: Song) {
+  const sec = props.progressMap?.[s.id] || 0
+  if (sec < 4) return ''
+  const m = Math.floor(sec / 60)
+  const r = Math.floor(sec % 60)
+  return `播至 ${m}:${String(r).padStart(2, '0')}`
+}
+
+function cover(s: Song) {
+  return coverOf(s, 100)
+}
+
+function onCoverError(e: Event) {
+  const img = e.target as HTMLImageElement
+  img.removeAttribute('src')
+  img.hidden = true
+  const wrap = img.parentElement
+  const ph = wrap?.querySelector('.cover-ph') as HTMLElement | null
+  if (ph) ph.hidden = false
+}
+</script>
+
+<template>
+  <div class="song-table">
+    <button
+      v-for="(s, i) in songs"
+      :key="s.id"
+      class="song-row"
+      type="button"
+      @click="emit('play', s, songs)"
+    >
+      <span class="idx">{{ i + 1 }}</span>
+      <span class="cover-wrap">
+        <img
+          v-if="cover(s)"
+          class="cover"
+          :src="cover(s)"
+          alt=""
+          loading="lazy"
+          @error="onCoverError"
+        />
+        <span class="cover-ph" :hidden="!!cover(s)">
+          <i class="ri-music-2-line" />
+        </span>
+      </span>
+      <span class="title">
+        <strong>{{ s.name }}</strong>
+        <small>
+          {{ artistName(s) }}
+          <em v-if="progressLabel(s)" class="prog-tag"> · {{ progressLabel(s) }}</em>
+        </small>
+      </span>
+      <span class="dur">{{ dur(s) }}</span>
+      <span class="ops" @click.stop>
+        <button class="icon-btn" type="button" title="播放" @click="emit('play', s, songs)">
+          <i class="ri-play-circle-line" />
+        </button>
+      </span>
+    </button>
+  </div>
+</template>

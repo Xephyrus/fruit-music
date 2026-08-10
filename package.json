@@ -1,0 +1,14 @@
+{
+  "name": "fruit-music",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @fruit-music/web dev",
+    "build:web": "pnpm --filter @fruit-music/web build",
+    "dev:api": "pnpm --filter @fruit-music/api dev",
+    "gen:modules": "go run ./tools/portgen -src ../api-enhanced/module -out ./services/api/internal/module"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@11.20.0"
+}
