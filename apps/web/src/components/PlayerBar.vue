@@ -21,7 +21,10 @@ const {
   playModeMeta,
 } = storeToRefs(player)
 
-const needsLogin = computed(() => lastError.value.includes('登录'))
+// Only show while idle — a sticky lastError must not cover a track that is playing.
+const needsLogin = computed(
+  () => !playing.value && lastError.value.includes('登录'),
+)
 
 const volumeOpen = ref(false)
 let leaveTimer = 0

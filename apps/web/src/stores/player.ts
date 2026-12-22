@@ -14,6 +14,9 @@ import {
 
 const LOGIN_REQUIRED_MSG = '登录后才能播放该歌曲'
 
+/** Prefer higher quality first; guests often get empty URL on exhigh but OK on standard. */
+const PLAY_URL_LEVELS = ['exhigh', 'higher', 'standard'] as const
+
 const DEFAULT_VOLUME = 0.8
 
 export type PlayMode = 'loop' | 'single' | 'shuffle'
@@ -286,6 +289,16 @@ export const usePlayerStore = defineStore('player', () => {
     return saved > 3 ? saved : 0
   }
 
+  /** Resolve a playable HTTPS URL, stepping down quality when a level returns empty. */
+  async function resolvePlayUrl(songId: number): Promise<string> {
+    for (const level of PLAY_URL_LEVELS) {
+      const res = await api.songUrl(songId, level)
+      const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
+      if (url) return url
+    }
+    return ''
+  }
+
   async function playAt(
     i: number,
     attempted = 0,
@@ -294,7 +307,7 @@ export const usePlayerStore = defineStore('player', () => {
     if (!queue.value.length) return
     if (attempted >= queue.value.length) {
       playing.value = false
-      lastError.value = '暂无可用音源'
+      lastError.value = user.isLoggedIn ? '暂无可用音源' : LOGIN_REQUIRED_MSG
       throw new Error(lastError.value)
     }
     const nextIndex = ((i % queue.value.length) + queue.value.length) % queue.value.length
@@ -315,11 +328,9 @@ export const usePlayerStore = defineStore('player', () => {
     }
 
     void loadLyrics(song.id)
-    const res = await api.songUrl(song.id)
-    const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
+    const url = await resolvePlayUrl(song.id)
     if (!url) {
-      // Guest sessions often get empty URLs for VIP / restricted tracks —
-      // stop and ask for login instead of silently skipping the queue.
+      // Only after quality fallbacks fail: guests → login hint; members → skip.
       if (!user.isLoggedIn) {
         playing.value = false
         lastError.value = LOGIN_REQUIRED_MSG
@@ -338,6 +349,7 @@ export const usePlayerStore = defineStore('player', () => {
     try {
       await el.play()
       playing.value = true
+      lastError.value = ''
       if (resumeTo <= 0) {
         currentTime.value = 0
         progress.value = 0
@@ -392,6 +404,7 @@ export const usePlayerStore = defineStore('player', () => {
         }
         await el.play()
         playing.value = true
+        lastError.value = ''
         if (song) recordPlay(song)
       } catch (e: any) {
         // URL expired — refetch and play
@@ -434,8 +447,7 @@ export const usePlayerStore = defineStore('player', () => {
     if (!song) return
     void loadLyrics(song.id)
     try {
-      const res = await api.songUrl(song.id)
-      const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
+      const url = await resolvePlayUrl(song.id)
       if (!url || current.value?.id !== song.id) return
       currentUrl.value = url
       resumeTo = resumeAt > 3 ? resumeAt : 0
@@ -517,8 +529,9 @@ export const usePlayerStore = defineStore('player', () => {
   restoreSession()
 
   if (typeof window !== 'undefined') {
+    // Prefer pagehide / visibilitychange — `unload` / `beforeunload` trip
+    // Permissions-Policy violations and break back/forward cache.
     const flush = () => persistNow()
-    window.addEventListener('beforeunload', flush)
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush()
