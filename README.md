@@ -91,7 +91,11 @@ pnpm dev:web    # Vite   → http://127.0.0.1:5173
 
 浏览器打开 `http://127.0.0.1:5173`。开发态经 Vite 同源代理 `/ncm` → API `3080`（登录 `Set-Cookie` 挂在前端源上，避免跨源丢 Cookie）。生产或直连可用环境变量 `VITE_API_BASE` 覆盖。
 
-Windows 上前端脚本经 `node` 直接启动 Vite；若仍遇到 cmd 批处理乱码提示，可在本地执行（勿提交）`pnpm config set script-shell powershell.exe --location project`。
+Windows 上前端脚本经 `node` 直接启动 Vite。若仍遇到 cmd 批处理乱码提示，可在仓库根目录自建本地 `.npmrc`（已在 `.gitignore` 中忽略，勿提交）：
+
+```ini
+script-shell=powershell.exe
+```
 
 ### API 开发说明
 

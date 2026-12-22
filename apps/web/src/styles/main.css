@@ -974,13 +974,25 @@ img { display: block; max-width: 100%; }
 }
 .now-playing .meta small { color: var(--muted); margin-top: 0.15rem; }
 .now-playing .meta small.player-login-hint {
-  color: var(--danger);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
 }
-.now-playing .meta small.player-login-hint a {
+.now-playing .meta .player-login-sep {
+  opacity: 0.55;
+  flex: 0 0 auto;
+}
+.now-playing .meta .player-login-link {
+  flex: 0 0 auto;
+  color: color-mix(in srgb, var(--accent) 88%, #fff);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.now-playing .meta .player-login-link:hover {
   color: var(--accent);
-  margin-left: 0.35rem;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  border-bottom-color: var(--accent);
 }
 
 .transport {

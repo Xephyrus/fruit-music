@@ -109,8 +109,9 @@ onBeforeUnmount(() => {
       <div class="meta">
         <strong>{{ title }}</strong>
         <small v-if="needsLogin" class="player-login-hint">
-          {{ lastError }}
-          <RouterLink to="/account">去登录</RouterLink>
+          <span>登录后才能播放</span>
+          <span class="player-login-sep" aria-hidden="true">·</span>
+          <RouterLink class="player-login-link" to="/account">去登录</RouterLink>
         </small>
         <small v-else>{{ lastError || artist || '选择一首歌开始' }}</small>
       </div>

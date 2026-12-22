@@ -2,6 +2,10 @@
 node_modules/
 .pnpm-store/
 
+# local pnpm config (e.g. Windows script-shell=powershell.exe) — do not commit
+.npmrc
+
+
 # build
 dist/
 apps/web/dist/
