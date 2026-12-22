@@ -7,27 +7,32 @@ import { toHttpsUrl } from '../api/pic'
 const lists = ref<any[]>([])
 const banners = ref<any[]>([])
 const err = ref('')
+const loading = ref(true)
 
 const heroCover = computed(() => {
   return toHttpsUrl(banners.value[0]?.imageUrl || lists.value[0]?.picUrl || '')
 })
 
 onMounted(async () => {
+  loading.value = true
+  err.value = ''
   try {
     const [p, b] = await Promise.all([api.personalized(12), api.banner().catch(() => null)])
     lists.value = p?.result || []
     banners.value = b?.banners || []
+    if (!lists.value.length) err.value = '暂时没有推荐歌单'
   } catch (e: any) {
     err.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 })
-
 </script>
 
 <template>
   <div>
     <div class="stage-tabs">
-      <button class="active" type="button">首页</button>
+      <RouterLink class="active" to="/" aria-current="page">首页</RouterLink>
       <RouterLink to="/search">发现</RouterLink>
       <RouterLink to="/account">账户</RouterLink>
     </div>
@@ -61,10 +66,12 @@ onMounted(async () => {
 
     <div class="section-head">
       <h2>推荐歌单</h2>
-      <span>{{ lists.length }} 个精选</span>
+      <span v-if="loading">加载中…</span>
+      <span v-else>{{ lists.length }} 个精选</span>
     </div>
-    <p v-if="err" class="status-line error">{{ err }}</p>
-    <div class="playlist-grid">
+    <p v-if="loading" class="status-line">正在加载推荐…</p>
+    <p v-else-if="err" class="status-line error">{{ err }}</p>
+    <div v-else class="playlist-grid">
       <RouterLink
         v-for="p in lists"
         :key="p.id"

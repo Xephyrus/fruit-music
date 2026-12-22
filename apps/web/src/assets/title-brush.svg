@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 8" fill="none" preserveAspectRatio="none">
+  <!--
+    easypost-style ribbon, flattened:
+    thick round tip (left) → gentle slant → thin round tip (right) + fade.
+  -->
+  <defs>
+    <linearGradient id="brush" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#7ddea8" />
+      <stop offset="55%" stop-color="#f0b35a" />
+      <stop offset="100%" stop-color="#f0b35a" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path
+    fill="url(#brush)"
+    d="M61.2 2.55
+       a0.42 0.42 0 0 0 -0.46 -0.36
+       L3.4 4.55
+       a0.95 0.95 0 1 0 0.18 1.88
+       l57.4 -1.85
+       a0.42 0.42 0 0 0 0.38 -0.47z"
+  />
+</svg>

@@ -9,24 +9,32 @@ const keywords = ref('')
 const songs = ref<Song[]>([])
 const loading = ref(false)
 const error = ref('')
+const searched = ref(false)
 const player = usePlayerStore()
 const history = useHistoryStore()
+let searchReq = 0
 
 async function doSearch(term?: string) {
   const q = (term ?? keywords.value).trim()
   if (!q) return
   keywords.value = q
+  const req = ++searchReq
   loading.value = true
   error.value = ''
+  searched.value = true
   try {
     history.addSearch(q)
     const res = await api.search(q)
+    if (req !== searchReq) return
     const raw = (res?.result?.songs || []) as Song[]
     songs.value = await enrichSongsWithDetail(raw)
+    if (req !== searchReq) return
   } catch (e: any) {
+    if (req !== searchReq) return
     error.value = e?.message || '搜索失败'
+    songs.value = []
   } finally {
-    loading.value = false
+    if (req === searchReq) loading.value = false
   }
 }
 
@@ -38,12 +46,18 @@ async function onPlay(song: Song, list: Song[]) {
     error.value = e?.message || player.lastError || '播放失败'
   }
 }
+
+function removeChip(keyword: string, e: Event) {
+  e.preventDefault()
+  e.stopPropagation()
+  history.removeSearch(keyword)
+}
 </script>
 
 <template>
   <div>
     <div class="stage-tabs">
-      <button class="active" type="button">搜索</button>
+      <button class="stage-heading" type="button">搜索</button>
     </div>
 
     <form class="search-bar" role="search" @submit.prevent="doSearch()">
@@ -69,21 +83,25 @@ async function onPlay(song: Song, list: Song[]) {
         <button class="text-btn" type="button" @click="history.clearSearches()">清空</button>
       </div>
       <div class="chip-row">
-        <button
+        <div
           v-for="item in history.recentSearches"
           :key="item.keyword + item.at"
           class="history-chip"
-          type="button"
-          @click="doSearch(item.keyword)"
         >
-          <i class="ri-history-line" />
-          <span>{{ item.keyword }}</span>
-          <i
-            class="ri-close-line chip-x"
+          <button class="history-chip-main" type="button" @click="doSearch(item.keyword)">
+            <i class="ri-history-line" />
+            <span>{{ item.keyword }}</span>
+          </button>
+          <button
+            class="history-chip-x"
+            type="button"
             title="删除"
-            @click.stop="history.removeSearch(item.keyword)"
-          />
-        </button>
+            :aria-label="`删除搜索 ${item.keyword}`"
+            @click="removeChip(item.keyword, $event)"
+          >
+            <i class="ri-close-line" />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -93,7 +111,10 @@ async function onPlay(song: Song, list: Song[]) {
     </div>
     <p v-if="loading" class="status-line">搜索中…</p>
     <p v-if="error" class="status-line error">{{ error }}</p>
-    <p v-if="!loading && !songs.length && !error" class="status-line">输入关键词开始搜索</p>
+    <p v-else-if="!loading && searched && !songs.length" class="status-line">
+      没有找到相关歌曲
+    </p>
+    <p v-else-if="!loading && !searched" class="status-line">输入关键词开始搜索</p>
     <SongList :songs="songs" @play="onPlay" />
   </div>
 </template>

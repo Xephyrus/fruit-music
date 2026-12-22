@@ -6,6 +6,7 @@ import SideRail from './components/SideRail.vue'
 import TopChrome from './components/TopChrome.vue'
 import PlayerBar from './components/PlayerBar.vue'
 import LyricPanel from './components/LyricPanel.vue'
+import QueuePanel from './components/QueuePanel.vue'
 import { useUserStore } from './stores/user'
 import { usePlayerStore } from './stores/player'
 
@@ -41,6 +42,7 @@ onMounted(() => {
           <RouterView />
         </div>
         <LyricPanel />
+        <QueuePanel />
       </main>
       <PlayerBar />
     </div>

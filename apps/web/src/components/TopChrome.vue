@@ -21,10 +21,10 @@ function refresh() {
 <template>
   <header class="top-chrome glass">
     <div class="chrome-nav">
-      <button class="icon-btn" type="button" title="后退" @click="goBack">
+      <button class="icon-btn chrome-nav-dir" type="button" title="后退" @click="goBack">
         <i class="ri-arrow-left-s-line" />
       </button>
-      <button class="icon-btn" type="button" title="前进" @click="goForward">
+      <button class="icon-btn chrome-nav-dir" type="button" title="前进" @click="goForward">
         <i class="ri-arrow-right-s-line" />
       </button>
       <button class="icon-btn" type="button" title="刷新" @click="refresh">

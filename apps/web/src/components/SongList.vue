@@ -5,8 +5,13 @@ const props = defineProps<{
   songs: Song[]
   /** Optional per-song resume position in seconds */
   progressMap?: Record<number, number>
+  /** Show per-row remove control */
+  removable?: boolean
 }>()
-const emit = defineEmits<{ play: [song: Song, list: Song[]] }>()
+const emit = defineEmits<{
+  play: [song: Song, list: Song[]]
+  remove: [song: Song]
+}>()
 
 function dur(s: Song) {
   const ms = s.dt || s.duration || 0
@@ -73,6 +78,15 @@ function onCoverError(e: Event) {
       <span class="ops" @click.stop>
         <button class="icon-btn" type="button" title="播放" @click="emit('play', s, songs)">
           <i class="ri-play-circle-line" />
+        </button>
+        <button
+          v-if="removable"
+          class="icon-btn"
+          type="button"
+          title="移除"
+          @click="emit('remove', s)"
+        >
+          <i class="ri-delete-bin-line" />
         </button>
       </span>
     </button>

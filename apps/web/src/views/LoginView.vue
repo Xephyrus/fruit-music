@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
 const PHONE_RE = /^1[3-9]\d{9}$/
@@ -187,10 +188,15 @@ onUnmounted(() => {
         <p v-else class="profile-signature is-empty">暂无个人签名</p>
 
         <div class="profile-stats" aria-label="账号数据">
-          <div v-for="item in user.stats" :key="item.key" class="profile-stat">
+          <RouterLink
+            v-for="item in user.stats"
+            :key="item.key"
+            class="profile-stat is-link"
+            to="/library"
+          >
             <strong>{{ item.value }}</strong>
             <span>{{ item.label }}</span>
-          </div>
+          </RouterLink>
         </div>
 
         <p v-if="extraBits.length" class="profile-extra">{{ extraBits.join(' · ') }}</p>

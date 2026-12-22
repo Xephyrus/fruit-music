@@ -14,7 +14,7 @@ defineProps<{ active: string }>()
     </RouterLink>
     <RouterLink
       class="rail-btn"
-      :class="{ active: active === 'search' || active === 'explore' }"
+      :class="{ active: active === 'search' }"
       to="/search"
       title="搜索"
     >

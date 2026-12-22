@@ -77,8 +77,32 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
 }
 
 async function request<T = any>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
-  const res = await fetch(buildUrl(path, params), { credentials: 'include' })
-  return res.json() as Promise<T>
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path, params), { credentials: 'include' })
+  } catch {
+    throw new Error('网络不可用，请检查连接或 API 服务')
+  }
+  const text = await res.text()
+  let data: any = null
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      if (!res.ok) throw new Error(`服务异常（HTTP ${res.status}）`)
+      throw new Error('服务返回了无效数据')
+    }
+  }
+  if (!res.ok) {
+    const msg =
+      data?.msg ||
+      data?.message ||
+      data?.data?.msg ||
+      data?.data?.message ||
+      `请求失败（HTTP ${res.status}）`
+    throw new Error(String(msg))
+  }
+  return data as T
 }
 
 export const api = {

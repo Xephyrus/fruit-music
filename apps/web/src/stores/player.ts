@@ -14,23 +14,50 @@ import {
 
 const LOGIN_REQUIRED_MSG = '登录后才能播放该歌曲'
 
-/** Prefer higher quality first; guests often get empty URL on exhigh but OK on standard. */
+/** Prefer higher quality first; fall back if a level returns empty. */
 const PLAY_URL_LEVELS = ['exhigh', 'higher', 'standard'] as const
+
+function looksLikeLoginWall(item: any): boolean {
+  if (!item || typeof item !== 'object') return false
+  const fee = Number(item.fee)
+  const code = Number(item.code)
+  // fee: 1 try/VIP, 4 digital album, 8 VIP-only; -110 often privilege denied
+  if (fee === 1 || fee === 4 || fee === 8) return true
+  if (code === -110) return true
+  if (item.freeTrialInfo) return true
+  return false
+}
 
 const DEFAULT_VOLUME = 0.8
 
-export type PlayMode = 'loop' | 'single' | 'shuffle'
+export type PlayMode = 'loop' | 'once' | 'single' | 'shuffle'
 
-const PLAY_MODES: PlayMode[] = ['loop', 'single', 'shuffle']
+const PLAY_MODES: PlayMode[] = ['loop', 'once', 'single', 'shuffle']
 
 export const PLAY_MODE_META: Record<PlayMode, { icon: string; label: string }> = {
   loop: { icon: 'ri-repeat-2-line', label: '列表循环' },
+  once: { icon: 'ri-order-play-line', label: '不连播' },
   single: { icon: 'ri-repeat-one-line', label: '单曲循环' },
   shuffle: { icon: 'ri-shuffle-line', label: '随机播放' },
 }
 
 function normalizePlayMode(v: unknown): PlayMode {
   return PLAY_MODES.includes(v as PlayMode) ? (v as PlayMode) : 'loop'
+}
+
+/** NetEase freeTrialInfo.end may be seconds or ms. */
+function parseTrialEndSec(info: unknown): number {
+  if (!info || typeof info !== 'object') return 0
+  const end = Number((info as { end?: unknown }).end)
+  if (!Number.isFinite(end) || end <= 0) return 0
+  return end > 10000 ? end / 1000 : end
+}
+
+function songDurationSec(song: Song | null | undefined) {
+  if (!song) return 0
+  const raw = song.dt || song.duration || 0
+  // NetEase dt is ms; guard if already seconds
+  return raw > 10000 ? raw / 1000 : raw
 }
 
 export const usePlayerStore = defineStore('player', () => {
@@ -46,6 +73,8 @@ export const usePlayerStore = defineStore('player', () => {
   const currentUrl = ref('')
   const currentTime = ref(0)
   const duration = ref(0)
+  /** Playable end (sec); 0 = full track available (no VIP trial clip). */
+  const playableEnd = ref(0)
   const muted = ref(Boolean(savedSession?.muted))
   const volume = ref(
     clampVolume(
@@ -56,6 +85,7 @@ export const usePlayerStore = defineStore('player', () => {
   )
   const lastError = ref('')
   const lyricsOpen = ref(false)
+  const queueOpen = ref(false)
   const lyricLines = ref<LyricLine[]>([])
   const lyricLoading = ref(false)
   const lyricError = ref('')
@@ -66,6 +96,8 @@ export const usePlayerStore = defineStore('player', () => {
   let sessionRestored = false
   /** Shuffle back-stack for prev() */
   const shuffleStack: number[] = []
+  /** Remaining indices for shuffle-without-repeat until bag empties */
+  let shuffleBag: number[] = []
 
   const current = computed(() => queue.value[index.value] || null)
   const title = computed(() => current.value?.name || '未在播放')
@@ -73,11 +105,57 @@ export const usePlayerStore = defineStore('player', () => {
   const cover = computed(() => (current.value ? coverOf(current.value, 120) : ''))
   const lyricIndex = computed(() => activeLyricIndex(lyricLines.value, currentTime.value))
   const playModeMeta = computed(() => PLAY_MODE_META[playMode.value])
+  const trialMarkPct = computed(() => {
+    const end = playableEnd.value
+    const full = duration.value
+    if (!(end > 0) || !(full > 0) || end >= full * 0.98) return 0
+    return Math.min(100, Math.max(0, (end / full) * 100))
+  })
   const volumeIcon = computed(() => {
     if (muted.value || volume.value <= 0.001) return 'ri-volume-mute-line'
     if (volume.value < 0.4) return 'ri-volume-down-line'
     return 'ri-volume-up-line'
   })
+
+  function syncProgressFromAudio() {
+    const el = audio.value
+    if (!el) return
+    const t = el.currentTime || 0
+    const audioDur = Number.isFinite(el.duration) ? el.duration : 0
+    const metaDur = songDurationSec(current.value)
+    const full = Math.max(metaDur, playableEnd.value, audioDur > 0 ? audioDur : 0, duration.value)
+    if (full > 0) duration.value = full
+    currentTime.value = t
+    progress.value = full > 0 ? Math.min(100, (t / full) * 100) : 0
+  }
+
+  function refinePlayableEndFromAudio() {
+    const el = audio.value
+    if (!el) return
+    const audioDur = Number.isFinite(el.duration) ? el.duration : 0
+    if (!(audioDur > 0)) return
+    const metaDur = songDurationSec(current.value)
+    if (metaDur > 0 && audioDur < metaDur * 0.95 && metaDur - audioDur > 2) {
+      // Prefer API trial end when set; otherwise infer from short audio file.
+      if (!(playableEnd.value > 0) || playableEnd.value > audioDur + 0.5) {
+        playableEnd.value = audioDur
+      }
+      duration.value = Math.max(metaDur, duration.value)
+    } else {
+      // Full-length audio — clear trial mark (e.g. unblock replaced clip)
+      playableEnd.value = 0
+      duration.value = Math.max(metaDur, audioDur, duration.value)
+    }
+    syncProgressFromAudio()
+  }
+
+  function clampSeekSec(sec: number) {
+    const el = audio.value
+    const audioCap = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : Infinity
+    const trialCap = playableEnd.value > 0 ? playableEnd.value : Infinity
+    const cap = Math.min(audioCap, trialCap)
+    return Math.min(cap, Math.max(0, sec))
+  }
 
   function applyAudioVolume() {
     if (!audio.value) return
@@ -114,15 +192,20 @@ export const usePlayerStore = defineStore('player', () => {
       audio.value = new Audio()
       audio.value.addEventListener('timeupdate', () => {
         if (!audio.value) return
-        currentTime.value = audio.value.currentTime || 0
-        duration.value = audio.value.duration || 0
-        if (!audio.value.duration) return
-        progress.value = (audio.value.currentTime / audio.value.duration) * 100
+        syncProgressFromAudio()
         schedulePersist()
       })
       audio.value.addEventListener('ended', () => {
         const song = current.value
         if (song) history.clearSongProgress(song.id)
+        if (playMode.value === 'once') {
+          // Stay on this track; leave playhead at trial/full end.
+          syncProgressFromAudio()
+          playing.value = false
+          persistNow()
+          syncMediaSession()
+          return
+        }
         currentTime.value = 0
         progress.value = 0
         persistNow()
@@ -133,12 +216,16 @@ export const usePlayerStore = defineStore('player', () => {
         playing.value = false
       })
       audio.value.addEventListener('loadedmetadata', () => {
-        if (!audio.value || resumeTo <= 0) return
-        const cap = audio.value.duration || 0
+        if (!audio.value) return
+        refinePlayableEndFromAudio()
+        if (resumeTo <= 0) return
+        const cap = Math.min(
+          audio.value.duration || 0,
+          playableEnd.value > 0 ? playableEnd.value : Infinity,
+        )
         if (cap > 0 && resumeTo < cap - 2) {
           audio.value.currentTime = resumeTo
-          currentTime.value = resumeTo
-          progress.value = (resumeTo / cap) * 100
+          syncProgressFromAudio()
         }
         resumeTo = 0
       })
@@ -158,20 +245,20 @@ export const usePlayerStore = defineStore('player', () => {
 
   function seekRatio(ratio: number) {
     const el = ensureAudio()
-    if (!el.duration) return
-    el.currentTime = el.duration * ratio
-    progress.value = ratio * 100
-    currentTime.value = el.currentTime
+    const full = Math.max(duration.value, songDurationSec(current.value), el.duration || 0)
+    if (!(full > 0)) return
+    const t = clampSeekSec(full * Math.min(1, Math.max(0, ratio)))
+    el.currentTime = t
+    syncProgressFromAudio()
     persistNow()
   }
 
   function seekTo(sec: number) {
     const el = ensureAudio()
-    if (!el.duration) return
-    const t = Math.min(el.duration, Math.max(0, sec))
+    if (!(el.duration > 0) && !(duration.value > 0)) return
+    const t = clampSeekSec(sec)
     el.currentTime = t
-    currentTime.value = t
-    progress.value = el.duration ? (t / el.duration) * 100 : 0
+    syncProgressFromAudio()
     persistNow()
   }
 
@@ -190,30 +277,51 @@ export const usePlayerStore = defineStore('player', () => {
 
   function toggleLyrics() {
     lyricsOpen.value = !lyricsOpen.value
+    if (lyricsOpen.value) queueOpen.value = false
+  }
+
+  function toggleQueue() {
+    queueOpen.value = !queueOpen.value
+    if (queueOpen.value) lyricsOpen.value = false
   }
 
   function cyclePlayMode() {
     const i = PLAY_MODES.indexOf(playMode.value)
     playMode.value = PLAY_MODES[(i + 1) % PLAY_MODES.length]
     saveJSON('play-mode', playMode.value)
-    if (playMode.value !== 'shuffle') shuffleStack.length = 0
+    if (playMode.value !== 'shuffle') {
+      shuffleStack.length = 0
+      shuffleBag = []
+    } else {
+      refillShuffleBag(index.value)
+    }
   }
 
-  function pickRandomIndex(except: number) {
+  function refillShuffleBag(except?: number) {
     const n = queue.value.length
-    if (n <= 1) return 0
-    let next = Math.floor(Math.random() * n)
-    if (next === except) next = (next + 1) % n
-    return next
+    shuffleBag = []
+    for (let i = 0; i < n; i++) {
+      if (i === except) continue
+      shuffleBag.push(i)
+    }
+    for (let i = shuffleBag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const tmp = shuffleBag[i]
+      shuffleBag[i] = shuffleBag[j]
+      shuffleBag[j] = tmp
+    }
   }
 
   function pickNextIndex() {
     const n = queue.value.length
     if (n <= 1) return 0
     if (playMode.value === 'shuffle') {
+      if (!shuffleBag.length) refillShuffleBag(index.value)
+      const next = shuffleBag.pop()
+      if (next === undefined) return (index.value + 1) % n
       shuffleStack.push(index.value)
       if (shuffleStack.length > 64) shuffleStack.shift()
-      return pickRandomIndex(index.value)
+      return next
     }
     return (index.value + 1) % n
   }
@@ -223,7 +331,8 @@ export const usePlayerStore = defineStore('player', () => {
     if (n <= 1) return 0
     if (playMode.value === 'shuffle') {
       if (shuffleStack.length) return shuffleStack.pop() as number
-      return pickRandomIndex(index.value)
+      if (!shuffleBag.length) refillShuffleBag(index.value)
+      return shuffleBag.pop() ?? (index.value - 1 + n) % n
     }
     return (index.value - 1 + n) % n
   }
@@ -231,6 +340,11 @@ export const usePlayerStore = defineStore('player', () => {
   async function advance(reason: 'auto' | 'next' | 'prev') {
     if (!queue.value.length) return
     try {
+      if (reason === 'auto' && playMode.value === 'once') {
+        playing.value = false
+        syncMediaSession()
+        return
+      }
       if (reason === 'auto' && playMode.value === 'single') {
         await playAt(index.value, 0, { resume: false })
         return
@@ -290,13 +404,24 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   /** Resolve a playable HTTPS URL, stepping down quality when a level returns empty. */
-  async function resolvePlayUrl(songId: number): Promise<string> {
+  async function resolvePlayUrl(
+    songId: number,
+  ): Promise<{ url: string; loginWall: boolean; trialEnd: number }> {
+    let loginWall = false
     for (const level of PLAY_URL_LEVELS) {
       const res = await api.songUrl(songId, level)
-      const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
-      if (url) return url
+      const item = res?.data?.[0]
+      const url = toHttpsUrl(item?.url as string | undefined)
+      if (url) {
+        return {
+          url,
+          loginWall: false,
+          trialEnd: parseTrialEndSec(item?.freeTrialInfo),
+        }
+      }
+      if (looksLikeLoginWall(item)) loginWall = true
     }
-    return ''
+    return { url: '', loginWall, trialEnd: 0 }
   }
 
   async function playAt(
@@ -307,7 +432,7 @@ export const usePlayerStore = defineStore('player', () => {
     if (!queue.value.length) return
     if (attempted >= queue.value.length) {
       playing.value = false
-      lastError.value = user.isLoggedIn ? '暂无可用音源' : LOGIN_REQUIRED_MSG
+      lastError.value = '暂无可用音源'
       throw new Error(lastError.value)
     }
     const nextIndex = ((i % queue.value.length) + queue.value.length) % queue.value.length
@@ -323,22 +448,32 @@ export const usePlayerStore = defineStore('player', () => {
     }
     currentTime.value = resumeTo
     progress.value = 0
+    playableEnd.value = 0
     if (switching && resumeTo <= 0) {
       duration.value = songDurationSec(song)
     }
 
     void loadLyrics(song.id)
-    const url = await resolvePlayUrl(song.id)
+    const { url, loginWall, trialEnd } = await resolvePlayUrl(song.id)
     if (!url) {
-      // Only after quality fallbacks fail: guests → login hint; members → skip.
-      if (!user.isLoggedIn) {
+      // Privilege / VIP wall for guests → prompt login; otherwise try next track.
+      if (!user.isLoggedIn && loginWall) {
         playing.value = false
         lastError.value = LOGIN_REQUIRED_MSG
         throw new Error(LOGIN_REQUIRED_MSG)
       }
+      if (user.isLoggedIn && loginWall) {
+        lastError.value = '暂无可用音源（可能需要会员），已跳过'
+      } else {
+        lastError.value = '暂无可用音源，已跳过'
+      }
       return playAt(index.value + 1, attempted + 1, { ...opts, resume: false })
     }
     lastError.value = ''
+    playableEnd.value = trialEnd > 0 ? trialEnd : 0
+    if (playableEnd.value > 0) {
+      duration.value = Math.max(songDurationSec(song), duration.value, playableEnd.value)
+    }
     currentUrl.value = url
     const el = ensureAudio()
     el.src = url
@@ -354,13 +489,64 @@ export const usePlayerStore = defineStore('player', () => {
         currentTime.value = 0
         progress.value = 0
       }
+      syncProgressFromAudio()
       recordPlay(song)
       persistNow()
+      syncMediaSession()
     } catch (e: any) {
       playing.value = false
       lastError.value = e?.message || '播放失败'
       throw e
     }
+  }
+
+  function syncMediaSession() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
+    const song = current.value
+    try {
+      navigator.mediaSession.metadata = song
+        ? new MediaMetadata({
+            title: song.name || 'Fruit Music',
+            artist: artistName(song),
+            album: 'Fruit Music',
+            artwork: cover.value
+              ? [{ src: cover.value, sizes: '300x300', type: 'image/jpeg' }]
+              : [],
+          })
+        : null
+      navigator.mediaSession.playbackState = playing.value ? 'playing' : 'paused'
+    } catch {
+      /* Media Session unsupported / rejected */
+    }
+  }
+
+  function bindMediaSessionHandlers() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
+    const set = (action: MediaSessionAction, handler: () => void) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler)
+      } catch {
+        /* action unsupported */
+      }
+    }
+    set('play', () => {
+      void toggle()
+    })
+    set('pause', () => {
+      void toggle()
+    })
+    set('previoustrack', () => {
+      void prev()
+    })
+    set('nexttrack', () => {
+      void next()
+    })
+    set('seekbackward', () => {
+      seekTo(currentTime.value - 5)
+    })
+    set('seekforward', () => {
+      seekTo(currentTime.value + 5)
+    })
   }
 
   async function playSong(song: Song, list?: Song[], opts?: { resume?: boolean; resumeAt?: number }) {
@@ -372,11 +558,39 @@ export const usePlayerStore = defineStore('player', () => {
       index.value = 0
     }
     shuffleStack.length = 0
+    shuffleBag = []
+    if (playMode.value === 'shuffle') refillShuffleBag(index.value)
     // Explicit track pick starts from 0 unless caller asks to resume
     await playAt(index.value, 0, {
       resume: opts?.resume === true,
       resumeAt: opts?.resumeAt,
     })
+  }
+
+  async function playQueueIndex(i: number) {
+    if (i < 0 || i >= queue.value.length) return
+    await playAt(i, 0, { resume: false })
+  }
+
+  function removeFromQueue(i: number) {
+    if (i < 0 || i >= queue.value.length) return
+    const wasCurrent = i === index.value
+    queue.value = queue.value.filter((_, idx) => idx !== i)
+    shuffleStack.length = 0
+    shuffleBag = []
+    if (!queue.value.length) {
+      index.value = 0
+      playing.value = false
+      currentUrl.value = ''
+      persistNow()
+      syncMediaSession()
+      return
+    }
+    if (i < index.value) index.value -= 1
+    else if (wasCurrent) index.value = Math.min(index.value, queue.value.length - 1)
+    if (playMode.value === 'shuffle') refillShuffleBag(index.value)
+    persistNow()
+    if (wasCurrent) void playAt(index.value, 0, { resume: false })
   }
 
   async function toggle() {
@@ -396,6 +610,7 @@ export const usePlayerStore = defineStore('player', () => {
       el.pause()
       playing.value = false
       persistNow()
+      syncMediaSession()
     } else {
       try {
         if (resumeTo > 0 && el.duration && Math.abs(el.currentTime - resumeTo) > 1) {
@@ -406,6 +621,7 @@ export const usePlayerStore = defineStore('player', () => {
         playing.value = true
         lastError.value = ''
         if (song) recordPlay(song)
+        syncMediaSession()
       } catch (e: any) {
         // URL expired — refetch and play
         if (song) {
@@ -428,13 +644,6 @@ export const usePlayerStore = defineStore('player', () => {
     await advance('prev')
   }
 
-  function songDurationSec(song: Song | null | undefined) {
-    if (!song) return 0
-    const raw = song.dt || song.duration || 0
-    // NetEase dt is ms; guard if already seconds
-    return raw > 10000 ? raw / 1000 : raw
-  }
-
   function applyProgressUi(timeSec: number, durSec: number) {
     currentTime.value = Math.max(0, timeSec)
     duration.value = Math.max(0, durSec)
@@ -447,8 +656,12 @@ export const usePlayerStore = defineStore('player', () => {
     if (!song) return
     void loadLyrics(song.id)
     try {
-      const url = await resolvePlayUrl(song.id)
+      const { url, trialEnd } = await resolvePlayUrl(song.id)
       if (!url || current.value?.id !== song.id) return
+      playableEnd.value = trialEnd > 0 ? trialEnd : 0
+      if (playableEnd.value > 0) {
+        duration.value = Math.max(songDurationSec(song), duration.value, playableEnd.value)
+      }
       currentUrl.value = url
       resumeTo = resumeAt > 3 ? resumeAt : 0
       const el = ensureAudio()
@@ -527,6 +740,8 @@ export const usePlayerStore = defineStore('player', () => {
 
   // Hydrate dock on store create so first paint already shows last track
   restoreSession()
+  bindMediaSessionHandlers()
+  syncMediaSession()
 
   if (typeof window !== 'undefined') {
     // Prefer pagehide / visibilitychange — `unload` / `beforeunload` trip
@@ -545,11 +760,14 @@ export const usePlayerStore = defineStore('player', () => {
     progress,
     currentTime,
     duration,
+    playableEnd,
+    trialMarkPct,
     muted,
     volume,
     volumeIcon,
     lastError,
     lyricsOpen,
+    queueOpen,
     lyricLines,
     lyricLoading,
     lyricError,
@@ -561,6 +779,8 @@ export const usePlayerStore = defineStore('player', () => {
     artist,
     cover,
     playSong,
+    playQueueIndex,
+    removeFromQueue,
     toggle,
     next,
     prev,
@@ -569,6 +789,7 @@ export const usePlayerStore = defineStore('player', () => {
     setVolume,
     toggleMute,
     toggleLyrics,
+    toggleQueue,
     cyclePlayMode,
     restoreSession,
     persistNow,

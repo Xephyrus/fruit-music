@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { usePlayerStore } from '../stores/player'
+import { trapTabKey } from '../utils/focus-trap'
 
 const player = usePlayerStore()
 const {
@@ -15,7 +16,9 @@ const {
   cover,
 } = storeToRefs(player)
 
+const panelRoot = ref<HTMLElement | null>(null)
 const scroller = ref<HTMLElement | null>(null)
+const closeBtn = ref<HTMLButtonElement | null>(null)
 const userLockedUntil = ref(0)
 
 function onUserScroll() {
@@ -31,16 +34,35 @@ function scrollActiveIntoView(smooth = true) {
   scroller.value.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
 }
 
+function onKeydown(e: KeyboardEvent) {
+  if (!lyricsOpen.value) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    player.toggleLyrics()
+    return
+  }
+  if (panelRoot.value) trapTabKey(panelRoot.value, e)
+}
+
 watch(lyricIndex, async () => {
   await nextTick()
   scrollActiveIntoView(true)
 })
 
 watch(lyricsOpen, async (open) => {
-  if (!open) return
-  userLockedUntil.value = 0
-  await nextTick()
-  scrollActiveIntoView(false)
+  if (open) {
+    userLockedUntil.value = 0
+    window.addEventListener('keydown', onKeydown)
+    await nextTick()
+    closeBtn.value?.focus()
+    scrollActiveIntoView(false)
+    return
+  }
+  window.removeEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
 })
 
 function onLineClick(i: number) {
@@ -55,9 +77,11 @@ function onLineClick(i: number) {
   <Transition name="lyric-fade">
     <div
       v-if="lyricsOpen"
+      ref="panelRoot"
       key="lyric-panel"
       class="lyric-panel"
       role="dialog"
+      aria-modal="true"
       aria-label="歌词"
     >
       <div class="lyric-head">
@@ -69,7 +93,13 @@ function onLineClick(i: number) {
             <small>{{ artist }}</small>
           </div>
         </div>
-        <button class="icon-btn" type="button" title="关闭歌词" @click="player.toggleLyrics()">
+        <button
+          ref="closeBtn"
+          class="icon-btn"
+          type="button"
+          title="关闭歌词"
+          @click="player.toggleLyrics()"
+        >
           <i class="ri-close-line" />
         </button>
       </div>

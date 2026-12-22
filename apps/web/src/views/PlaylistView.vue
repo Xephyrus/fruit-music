@@ -20,11 +20,15 @@ const pendingIds = ref<Array<string | number>>([])
 
 const PAGE = 200
 const FIRST_BATCH = 400
+const needLogin = ref(false)
+let loadGen = 0
 
 async function loadPlaylist(id: string) {
+  const gen = ++loadGen
   loading.value = true
   loadingMore.value = false
   error.value = ''
+  needLogin.value = false
   songs.value = []
   pendingIds.value = []
   title.value = ''
@@ -33,8 +37,10 @@ async function loadPlaylist(id: string) {
   trackTotal.value = 0
   try {
     const res = await api.playlistDetail(id)
+    if (gen !== loadGen) return
     const code = Number(res?.code ?? NaN)
     if (code === 301 || code === 302) {
+      needLogin.value = true
       error.value = '需要登录后才能查看该歌单'
       return
     }
@@ -52,14 +58,17 @@ async function loadPlaylist(id: string) {
     if (ids.length) {
       const first = ids.slice(0, FIRST_BATCH)
       pendingIds.value = ids.slice(FIRST_BATCH)
-      songs.value = await songDetailBatched(first, PAGE)
+      const batch = await songDetailBatched(first, PAGE)
+      if (gen !== loadGen) return
+      songs.value = batch
     } else {
       songs.value = pl?.tracks || []
     }
   } catch (e: any) {
+    if (gen !== loadGen) return
     error.value = e?.message || '加载失败'
   } finally {
-    loading.value = false
+    if (gen === loadGen) loading.value = false
   }
 }
 
@@ -143,7 +152,10 @@ async function onPlay(song: Song, list: Song[]) {
       <span>{{ songs.length }}{{ trackTotal > songs.length ? ` / ${trackTotal}` : '' }} 首</span>
     </div>
     <p v-if="loading" class="status-line">正在加载曲目…</p>
-    <p v-if="error" class="status-line error">{{ error }}</p>
+    <p v-if="error" class="status-line error">
+      {{ error }}
+      <RouterLink v-if="needLogin" class="inline-login-link" to="/account">去登录</RouterLink>
+    </p>
     <SongList v-if="songs.length" :songs="songs" @play="onPlay" />
     <p v-else-if="!loading && !error" class="status-line">暂无曲目</p>
 

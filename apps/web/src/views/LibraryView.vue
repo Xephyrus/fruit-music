@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { api } from '../api/client'
+import { api, songDetailBatched, type Song } from '../api/client'
 import { withPicParam } from '../api/pic'
+import SongList from '../components/SongList.vue'
+import { usePlayerStore } from '../stores/player'
 import { useUserStore } from '../stores/user'
 
 export type LibraryPlaylist = {
@@ -18,9 +20,13 @@ export type LibraryPlaylist = {
 }
 
 const user = useUserStore()
+const player = usePlayerStore()
 const loading = ref(false)
 const error = ref('')
+const playError = ref('')
 const playlists = ref<LibraryPlaylist[]>([])
+const likedSongs = ref<Song[]>([])
+const likedTotal = ref(0)
 
 /**
  * NetEase `/user/playlist`:
@@ -55,30 +61,61 @@ function subLabel(p: LibraryPlaylist) {
   return nick ? `by ${nick}` : trackLabel(p)
 }
 
+async function loadLiked(uid: number) {
+  const res = await api.likeList(uid)
+  const ids = (res?.ids || []) as Array<string | number>
+  likedTotal.value = ids.length
+  if (!ids.length) {
+    likedSongs.value = []
+    return
+  }
+  // Cap first paint; 「喜欢的音乐」歌单仍可看全量
+  likedSongs.value = await songDetailBatched(ids.slice(0, 100), 100)
+}
+
 async function loadLibrary() {
   error.value = ''
+  playError.value = ''
   playlists.value = []
+  likedSongs.value = []
+  likedTotal.value = 0
   if (!user.isLoggedIn || !user.userId) {
     return
   }
   loading.value = true
   try {
-    const res = await api.userPlaylist(user.userId, 1000, 0)
-    const code = Number(res?.code ?? NaN)
+    const uid = user.userId
+    const [plRes] = await Promise.all([
+      api.userPlaylist(uid, 1000, 0),
+      loadLiked(uid).catch(() => {
+        likedSongs.value = []
+        likedTotal.value = 0
+      }),
+    ])
+    const code = Number(plRes?.code ?? NaN)
     if (code === 301 || code === 302) {
       error.value = '登录已失效，请重新登录后再查看收藏'
       return
     }
     if (Number.isFinite(code) && code !== 200) {
-      error.value = res?.msg || res?.message || `加载失败（${code}）`
+      error.value = plRes?.msg || plRes?.message || `加载失败（${code}）`
       return
     }
-    const list = (res?.playlist || res?.playlists || []) as LibraryPlaylist[]
+    const list = (plRes?.playlist || plRes?.playlists || []) as LibraryPlaylist[]
     playlists.value = list.filter((p) => p?.id)
   } catch (e: any) {
     error.value = e?.message || '加载收藏失败'
   } finally {
     loading.value = false
+  }
+}
+
+async function onPlayLiked(song: Song, list: Song[]) {
+  playError.value = ''
+  try {
+    await player.playSong(song, list)
+  } catch (e: any) {
+    playError.value = e?.message || player.lastError || '播放失败'
   }
 }
 
@@ -95,7 +132,10 @@ watch(
     if (loggedIn && uid) await loadLibrary()
     else {
       playlists.value = []
+      likedSongs.value = []
+      likedTotal.value = 0
       error.value = ''
+      playError.value = ''
     }
   },
 )
@@ -120,9 +160,23 @@ watch(
     <template v-else>
       <p v-if="loading" class="status-line">正在同步歌单…</p>
       <p v-else-if="error" class="status-line error">{{ error }}</p>
+      <p v-if="playError" class="status-line error">{{ playError }}</p>
 
       <template v-if="!loading && !error">
         <div class="section-head">
+          <h2>我喜欢的音乐</h2>
+          <span>
+            {{
+              likedTotal > likedSongs.length
+                ? `${likedSongs.length} / ${likedTotal} 首`
+                : `${likedSongs.length} 首`
+            }}
+          </span>
+        </div>
+        <SongList v-if="likedSongs.length" :songs="likedSongs" @play="onPlayLiked" />
+        <p v-else class="status-line">还没有标记喜欢的歌曲</p>
+
+        <div class="section-head" style="margin-top: 1.35rem">
           <h2>创建的歌单</h2>
           <span>{{ created.length }} 个</span>
         </div>
