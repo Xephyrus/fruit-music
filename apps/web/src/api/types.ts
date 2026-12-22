@@ -1,3 +1,5 @@
+import { toHttpsUrl } from './pic'
+
 export interface ApiResponse<T = unknown> {
   code: number
   message?: string
@@ -116,5 +118,5 @@ export function formatDuration(ms?: number): string {
 }
 
 export function songCover(song: Song): string {
-  return song.al?.picUrl ?? ''
+  return toHttpsUrl(song.al?.picUrl ?? '')
 }

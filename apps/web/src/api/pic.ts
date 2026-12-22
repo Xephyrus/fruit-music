@@ -118,10 +118,20 @@ export function picUrlFromId(picId: string | number | null | undefined, size = 2
   return `https://p1.music.126.net/${key}/${id}.jpg?param=${size}y${size}`
 }
 
+/**
+ * NetEase still returns some CDN cover/audio URLs as plain HTTP. The site is
+ * HTTPS-only, so those would be mixed content (and Chrome marks it "not
+ * secure" / auto-upgrades audio). Normalize media URLs before use.
+ */
+export function toHttpsUrl(url?: string | null): string {
+  return String(url ?? '').trim().replace(/^http:\/\//i, 'https://')
+}
+
 /** Ensure music.126.net URLs carry size param. */
 export function withPicParam(url: string, size = 200): string {
   if (!url) return ''
-  if (!/music\.126\.net/i.test(url)) return url
-  if (/[?&]param=/.test(url)) return url
-  return url + (url.includes('?') ? '&' : '?') + `param=${size}y${size}`
+  const secure = toHttpsUrl(url)
+  if (!/music\.126\.net/i.test(secure)) return secure
+  if (/[?&]param=/.test(secure)) return secure
+  return secure + (secure.includes('?') ? '&' : '?') + `param=${size}y${size}`
 }

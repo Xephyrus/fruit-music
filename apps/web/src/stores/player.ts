@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api, artistName, coverOf, type Song } from '../api/client'
+import { toHttpsUrl } from '../api/pic'
 import { useHistoryStore, type PlayerSession } from './history'
 import { loadJSON, saveJSON } from '../utils/storage'
 import {
@@ -311,7 +312,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     void loadLyrics(song.id)
     const res = await api.songUrl(song.id)
-    const url = res?.data?.[0]?.url as string | undefined
+    const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
     if (!url) {
       return playAt(index.value + 1, attempted + 1, { ...opts, resume: false })
     }
@@ -423,7 +424,7 @@ export const usePlayerStore = defineStore('player', () => {
     void loadLyrics(song.id)
     try {
       const res = await api.songUrl(song.id)
-      const url = res?.data?.[0]?.url as string | undefined
+      const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
       if (!url || current.value?.id !== song.id) return
       currentUrl.value = url
       resumeTo = resumeAt > 3 ? resumeAt : 0

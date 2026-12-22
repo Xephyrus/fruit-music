@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, clearStoredCookie, setStoredCookie } from '../api/client'
+import { toHttpsUrl } from '../api/pic'
 
 /** NetEase anonymous sessions use userName like `1000_<hex>`. */
 function isAnonymousAccount(account: any): boolean {
@@ -70,7 +71,7 @@ export const useUserStore = defineStore('user', () => {
 
   const avatarUrl = computed(() => {
     const url = String(profile.value?.avatarUrl ?? '').trim()
-    return url || ''
+    return toHttpsUrl(url)
   })
 
   const signature = computed(() => String(profile.value?.signature ?? '').trim())

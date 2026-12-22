@@ -2,13 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '../api/client'
+import { toHttpsUrl } from '../api/pic'
 
 const lists = ref<any[]>([])
 const banners = ref<any[]>([])
 const err = ref('')
 
 const heroCover = computed(() => {
-  return banners.value[0]?.imageUrl || lists.value[0]?.picUrl || ''
+  return toHttpsUrl(banners.value[0]?.imageUrl || lists.value[0]?.picUrl || '')
 })
 
 onMounted(async () => {
@@ -70,7 +71,7 @@ onMounted(async () => {
         class="playlist-card"
         :to="`/playlist/${p.id}`"
       >
-        <img :src="p.picUrl" :alt="p.name" loading="lazy" />
+        <img :src="toHttpsUrl(p.picUrl)" :alt="p.name" loading="lazy" />
         <h3>{{ p.name }}</h3>
       </RouterLink>
     </div>
