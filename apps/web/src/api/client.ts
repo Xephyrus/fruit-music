@@ -1,15 +1,83 @@
+import { loadJSON, removeKey, saveJSON } from '../utils/storage'
 import { picUrlFromId, withPicParam } from './pic'
 
-const BASE = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:3000'
+const COOKIE_KEY = 'ncm-cookie'
 
-async function request<T = any>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
-  const url = new URL(path.replace(/^\//, ''), BASE.endsWith('/') ? BASE : BASE + '/')
+/**
+ * Dev: same-origin Vite proxy.
+ * Prod: same-origin Netlify proxy (see apps/web/public/_redirects), so the
+ * browser never calls the HTTP API host directly and cookies stay same-site.
+ */
+function apiBase(): string {
+  const fromEnv = import.meta.env.VITE_API_BASE
+  if (fromEnv) return String(fromEnv).replace(/\/$/, '')
+  return '/ncm'
+}
+
+export function getStoredCookie(): string {
+  const v = loadJSON<string>(COOKIE_KEY, '')
+  return typeof v === 'string' ? v : ''
+}
+
+export function setStoredCookie(cookie: string) {
+  const trimmed = cookie.trim()
+  if (!trimmed) return
+  saveJSON(COOKIE_KEY, trimmed)
+}
+
+export function clearStoredCookie() {
+  removeKey(COOKIE_KEY)
+}
+
+/** Auth / mutable endpoints: always bust intermediaries with a timestamp. */
+function needsTimestamp(path: string): boolean {
+  return (
+    path.startsWith('/login') ||
+    path.startsWith('/captcha') ||
+    path === '/logout' ||
+    path === '/register/anonimous'
+  )
+}
+
+/** Public content that the API caches without binding to the user cookie. */
+function isPublicCached(path: string): boolean {
+  return (
+    path === '/lyric' ||
+    path.startsWith('/lyric/') ||
+    path === '/song/detail' ||
+    path === '/banner' ||
+    path === '/search' ||
+    path === '/cloudsearch'
+  )
+}
+
+function buildUrl(path: string, params?: Record<string, string | number | boolean>): string {
+  const base = apiBase()
+  const normalized = path.replace(/^\//, '')
+  let url: URL
+  if (/^https?:\/\//i.test(base)) {
+    url = new URL(normalized, base.endsWith('/') ? base : base + '/')
+  } else {
+    url = new URL(`${base}/${normalized}`, window.location.origin)
+  }
   if (params) {
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
     })
   }
-  const res = await fetch(url.toString(), { credentials: 'include' })
+  const cookie = getStoredCookie()
+  // Public long-cache routes share server entries; avoid unique cookie query keys.
+  if (cookie && !url.searchParams.has('cookie') && !isPublicCached(path)) {
+    url.searchParams.set('cookie', cookie)
+  }
+  if (needsTimestamp(path) && !url.searchParams.has('timestamp')) {
+    url.searchParams.set('timestamp', String(Date.now()))
+  }
+  return url.toString()
+}
+
+async function request<T = any>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
+  const res = await fetch(buildUrl(path, params), { credentials: 'include' })
   return res.json() as Promise<T>
 }
 
@@ -21,11 +89,24 @@ export const api = {
   songDetail: (ids: string) => request('/song/detail', { ids }),
   songUrl: (id: string | number, level = 'exhigh') => request('/song/url/v1', { id, level }),
   lyric: (id: string | number) => request('/lyric', { id }),
-  loginQrKey: () => request('/login/qr/key'),
-  loginQrCreate: (key: string, qrimg = true) => request('/login/qr/create', { key, qrimg: qrimg ? 'true' : 'false' }),
-  loginQrCheck: (key: string) => request('/login/qr/check', { key }),
+  captchaSent: (phone: string, ctcode = 86) =>
+    request('/captcha/sent', { phone, ctcode }),
+  loginCellphone: (opts: { phone: string; captcha: string; countrycode?: string | number }) =>
+    request('/login/cellphone', {
+      phone: opts.phone,
+      captcha: opts.captcha,
+      countrycode: opts.countrycode ?? 86,
+    }),
   loginStatus: () => request('/login/status'),
   logout: () => request('/logout'),
+  userDetail: (uid: string | number) => request('/user/detail', { uid }),
+  userLevel: () => request('/user/level'),
+  userSubcount: () => request('/user/subcount'),
+  /** Created + collected playlists for a user (includes「喜欢的音乐」). */
+  userPlaylist: (uid: string | number, limit = 100, offset = 0) =>
+    request('/user/playlist', { uid, limit, offset }),
+  /** Liked song ids for a user. */
+  likeList: (uid: string | number) => request('/likelist', { uid }),
 }
 
 export type Song = {
@@ -37,6 +118,19 @@ export type Song = {
   album?: { name: string; picUrl?: string; picId?: number | string; picId_str?: string }
   duration?: number
   dt?: number
+}
+
+/** Fetch song details in batches (NetEase rejects oversized id lists). */
+export async function songDetailBatched(ids: Array<string | number>, batchSize = 200): Promise<Song[]> {
+  const clean = ids.map(String).filter(Boolean)
+  if (!clean.length) return []
+  const out: Song[] = []
+  for (let i = 0; i < clean.length; i += batchSize) {
+    const chunk = clean.slice(i, i + batchSize).join(',')
+    const detail = await api.songDetail(chunk)
+    out.push(...(detail?.songs || []))
+  }
+  return out
 }
 
 export function artistName(s: Song) {

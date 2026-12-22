@@ -57,9 +57,33 @@ export interface Banner {
 
 export interface LoginStatus {
   data?: {
-    account?: { id: number; userName: string }
-    profile?: { nickname: string; avatarUrl: string; userId: number }
+    account?: { id: number; userName: string; anonimousUser?: boolean; vipType?: number }
+    profile?: {
+      nickname: string
+      avatarUrl: string
+      userId: number
+      signature?: string
+      gender?: number
+      vipType?: number
+      follows?: number
+      followeds?: number
+      eventCount?: number
+      playlistCount?: number
+      createTime?: number
+    }
   }
+}
+
+export interface UserPlaylistItem {
+  id: number
+  name: string
+  coverImgUrl?: string
+  trackCount?: number
+  playCount?: number
+  subscribed?: boolean | null
+  specialType?: number
+  userId?: number
+  creator?: { userId?: number; nickname?: string }
 }
 
 export interface QrKeyData {

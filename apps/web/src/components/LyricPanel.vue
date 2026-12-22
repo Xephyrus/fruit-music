@@ -53,7 +53,13 @@ function onLineClick(i: number) {
 
 <template>
   <Transition name="lyric-fade">
-    <div v-if="lyricsOpen" class="lyric-panel glass" role="dialog" aria-label="歌词">
+    <div
+      v-if="lyricsOpen"
+      key="lyric-panel"
+      class="lyric-panel"
+      role="dialog"
+      aria-label="歌词"
+    >
       <div class="lyric-head">
         <div class="lyric-now">
           <img v-if="cover" :src="cover" alt="" />

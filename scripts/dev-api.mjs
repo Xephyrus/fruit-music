@@ -18,17 +18,21 @@ const outName = process.platform === "win32" ? "server.exe" : "server";
 const outPath = join(binDir, outName);
 
 function goWorks(cmd) {
+  // Avoid shell:true + args (Node DEP0190); resolve a real executable instead.
   const result = spawnSync(cmd, ["version"], {
     encoding: "utf8",
-    shell: process.platform === "win32",
     windowsHide: true,
   });
   return result.status === 0 ? cmd : null;
 }
 
 function resolveGoExecutable() {
-  const fromPath = goWorks("go");
-  if (fromPath) return fromPath;
+  const pathCandidates =
+    process.platform === "win32" ? ["go.exe", "go"] : ["go"];
+  for (const name of pathCandidates) {
+    const fromPath = goWorks(name);
+    if (fromPath) return fromPath;
+  }
 
   const fallbacks =
     process.platform === "win32"
@@ -106,11 +110,10 @@ mkdirSync(binDir, { recursive: true });
 stopExistingServer();
 
 console.log(`[dev-api] building ${outPath}`);
-const build = spawnSync(go, ["build", "-o", outPath, "./cmd/server"], {
+const build = spawnSync(go, ["build", "-trimpath", "-ldflags", "-s -w", "-o", outPath, "./cmd/server"], {
   cwd: apiDir,
   env,
   stdio: "inherit",
-  shell: process.platform === "win32",
   windowsHide: true,
 });
 if (build.status !== 0) {

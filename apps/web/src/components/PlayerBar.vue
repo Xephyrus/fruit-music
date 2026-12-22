@@ -121,14 +121,6 @@ onBeforeUnmount(() => {
           <i class="ri-skip-forward-fill" />
         </button>
       </div>
-      <div class="progress-wrap">
-        <span>{{ curLabel }}</span>
-        <div class="progress-track" @click="seek">
-          <i :style="{ width: progress + '%' }" />
-          <b class="progress-thumb" :style="{ left: progress + '%' }" />
-        </div>
-        <span style="text-align:right">{{ durLabel }}</span>
-      </div>
     </div>
 
     <div class="player-tools">
@@ -186,6 +178,15 @@ onBeforeUnmount(() => {
           <i :class="volumeIcon" />
         </button>
       </div>
+    </div>
+
+    <div class="progress-wrap">
+      <span>{{ curLabel }}</span>
+      <div class="progress-track" @click="seek">
+        <i :style="{ width: progress + '%' }" />
+        <b class="progress-thumb" :style="{ left: progress + '%' }" />
+      </div>
+      <span class="progress-dur">{{ durLabel }}</span>
     </div>
   </footer>
 </template>

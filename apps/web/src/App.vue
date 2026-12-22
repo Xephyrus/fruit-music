@@ -16,9 +16,10 @@ const router = useRouter()
 const routeHint = computed(() => {
   const path = router.currentRoute.value.path
   if (path.startsWith('/search')) return 'search'
+  if (path.startsWith('/library')) return 'library'
   if (path.startsWith('/history')) return 'history'
-  if (path.startsWith('/login')) return 'account'
-  if (path.startsWith('/playlist')) return 'explore'
+  if (path.startsWith('/account') || path.startsWith('/login')) return 'account'
+  if (path.startsWith('/playlist')) return 'library'
   return 'home'
 })
 

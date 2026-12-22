@@ -1,0 +1,31 @@
+# Fruit Music API
+#
+# Usage (from repo root):
+#   docker compose up -d --build
+#   curl http://127.0.0.1:3080/health
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    image: fruit-music-api:local
+    container_name: fruit-music-api
+    ports:
+      - "${API_PORT:-3080}:3080"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3080"
+      CORS_ALLOW_ORIGIN: "${CORS_ALLOW_ORIGIN:-*}"
+      ENABLE_GENERAL_UNBLOCK: "${ENABLE_GENERAL_UNBLOCK:-false}"
+      ENABLE_RANDOM_CN_IP: "${ENABLE_RANDOM_CN_IP:-false}"
+      ENABLE_PROXY: "${ENABLE_PROXY:-false}"
+      PROXY_URL: "${PROXY_URL:-}"
+      NETEASE_COOKIE: "${NETEASE_COOKIE:-}"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped

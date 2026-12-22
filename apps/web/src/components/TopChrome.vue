@@ -42,13 +42,21 @@ function refresh() {
       <RouterLink
         v-if="user.isLoggedIn"
         class="user-chip"
-        to="/login"
+        to="/account"
         :title="user.displayName"
       >
-        <i class="ri-user-smile-line" />
+        <img
+          v-if="user.avatarUrl"
+          class="user-chip-avatar"
+          :src="user.avatarUrl"
+          alt=""
+          width="22"
+          height="22"
+        />
+        <i v-else class="ri-user-smile-line" />
         <em>{{ user.displayName }}</em>
       </RouterLink>
-      <RouterLink v-else class="user-chip" to="/login" title="登录">
+      <RouterLink v-else class="user-chip" to="/account" title="登录">
         <i class="ri-login-box-line" />
         <em>登录</em>
       </RouterLink>

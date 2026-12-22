@@ -2,6 +2,7 @@
   "name": "fruit-music",
   "private": true,
   "scripts": {
+    "dev": "pnpm --parallel --filter @fruit-music/api --filter @fruit-music/web dev",
     "dev:web": "pnpm --filter @fruit-music/web dev",
     "build:web": "pnpm --filter @fruit-music/web build",
     "dev:api": "pnpm --filter @fruit-music/api dev",
@@ -10,5 +11,5 @@
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "pnpm@11.20.0"
+  "packageManager": "pnpm@12.30.1"
 }

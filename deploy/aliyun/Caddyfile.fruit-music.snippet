@@ -1,0 +1,13 @@
+# Add this block inside the existing https://120.79.224.130 site block in
+# /opt/nexus-forum/deploy/caddy/Caddyfile. It reuses the already-bound :443
+# edge, publishes no new host port, and leaves Nexus Forum's default route
+# unchanged. Validate with `caddy validate`, then run a graceful `caddy reload`.
+#
+# The upstream name is the unique Compose service name from the Fruit Music
+# stack; it joins nexus-forum_default as an external network.
+handle_path /fruit-music/* {
+	reverse_proxy fruit-music-api:3080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}

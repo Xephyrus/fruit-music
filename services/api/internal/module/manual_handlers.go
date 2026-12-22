@@ -96,26 +96,52 @@ func LoginQRCreate(q query.Q, cli *netease.Client) (*netease.Result, error) {
 
 func LoginQRCheck(q query.Q, cli *netease.Client) (*netease.Result, error) {
 	data := map[string]any{"key": q.String("key"), "type": 3}
-	return cli.RequestMap("/api/login/qrcode/client/login", data, "", q, false)
+	res, err := cli.RequestMap("/api/login/qrcode/client/login", data, "", q, false)
+	// Cross-origin browsers often drop Set-Cookie on HTTP; expose pairs in body for the client jar.
+	if res != nil && len(res.Cookie) > 0 {
+		res.Body["cookie"] = cookieNameValues(res.Cookie)
+	}
+	return res, err
+}
+
+func cookieNameValues(setCookies []string) string {
+	parts := make([]string, 0, len(setCookies))
+	for _, c := range setCookies {
+		seg := strings.TrimSpace(strings.SplitN(c, ";", 2)[0])
+		if seg == "" || !strings.Contains(seg, "=") {
+			continue
+		}
+		parts = append(parts, seg)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func LoginCellphone(q query.Q, cli *netease.Client) (*netease.Result, error) {
 	data := map[string]any{
-		"phone":       q.String("phone"),
-		"countrycode": q.String("countrycode", "86"),
+		"phone":         q.String("phone"),
+		"countrycode":   q.String("countrycode", "86"),
 		"rememberLogin": "true",
 	}
-	if captcha := q.String("captcha"); captcha != "" {
+	captcha := q.String("captcha")
+	if captcha != "" {
 		data["captcha"] = captcha
 	}
+	// Captcha-only login must not send an empty MD5 password.
 	password := q.String("md5_password")
 	if password == "" {
-		password = ncrypto.MD5Hex(q.String("password"))
+		password = q.String("password")
+		if password != "" {
+			password = ncrypto.MD5Hex(password)
+		}
 	}
-	data["password"] = password
+	if password != "" {
+		data["password"] = password
+	} else if captcha == "" {
+		data["password"] = ncrypto.MD5Hex("")
+	}
 	res, err := cli.RequestMap("/api/w/login/cellphone", data, "weapi", q, false)
-	if res != nil && res.Status == 200 {
-		res.Body["cookie"] = strings.Join(res.Cookie, ";")
+	if res != nil && len(res.Cookie) > 0 {
+		res.Body["cookie"] = cookieNameValues(res.Cookie)
 	}
 	return res, err
 }

@@ -1,0 +1,7 @@
+# Production: same-origin API proxy to the Fruit Music path on the Aliyun
+# HTTPS gateway (the host's ports 80 and 443 already belong to the other
+# services; Caddy routes only /fruit-music/* to the internal API container).
+/ncm/*  https://120.79.224.130/fruit-music/:splat  200
+
+# Vue Router history fallback for deep links.
+/*      /index.html                                200

@@ -26,9 +26,9 @@ onMounted(async () => {
 <template>
   <div>
     <div class="stage-tabs">
-      <button class="active" type="button">Overview</button>
-      <RouterLink to="/search">Discover</RouterLink>
-      <RouterLink to="/login">Account</RouterLink>
+      <button class="active" type="button">首页</button>
+      <RouterLink to="/search">发现</RouterLink>
+      <RouterLink to="/account">账户</RouterLink>
     </div>
 
     <section class="hero-block">

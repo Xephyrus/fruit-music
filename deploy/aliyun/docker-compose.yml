@@ -1,0 +1,39 @@
+# Fruit Music API on the shared Aliyun ECS (2C2G).
+#
+# - No host port is published. The API listens on 3080 only inside the
+#   Docker network under the unique name `fruit-music-api`.
+# - The container joins Nexus Forum's existing network only so its Caddy
+#   HTTPS :443 edge can route /fruit-music/* to fruit-music-api:3080.
+# - Build the image on a dev machine or in CI; never build on the 2G ECS.
+
+name: fruit-music
+
+services:
+  fruit-music-api:
+    image: fruit-music-api:prod
+    container_name: fruit-music-api
+    restart: unless-stopped
+    env_file:
+      - ../../.env.docker
+    expose:
+      - "3080"
+    networks:
+      - shared-edge
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    mem_limit: 192m
+    cpus: "0.50"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  shared-edge:
+    external: true
+    name: nexus-forum_default

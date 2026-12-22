@@ -71,7 +71,7 @@ func Load(configJSONPath string) error {
 	defer mu.Unlock()
 	fileCfg = cfg
 	envCfg = Env{
-		Port:                 getenv("PORT", "3000"),
+		Port:                 getenv("PORT", "3080"),
 		Host:                 getenv("HOST", "127.0.0.1"),
 		CORSAllowOrigin:      getenv("CORS_ALLOW_ORIGIN", "*"),
 		NeteaseCookie:        os.Getenv("NETEASE_COOKIE"),

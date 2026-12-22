@@ -1,0 +1,14 @@
+# Ignore build context noise (compose build context is repo root)
+node_modules
+**/node_modules
+**/dist
+**/.git
+apps/web
+tools
+*.md
+.env
+.env.*
+services/api/bin
+**/*.exe
+**/*.log
+.pnpm-store

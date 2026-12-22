@@ -20,11 +20,14 @@ defineProps<{ active: string }>()
     >
       <i class="ri-search-line" />
     </RouterLink>
+    <RouterLink class="rail-btn" :class="{ active: active === 'library' }" to="/library" title="收藏">
+      <i class="ri-heart-3-line" />
+    </RouterLink>
     <RouterLink class="rail-btn" :class="{ active: active === 'history' }" to="/history" title="最近播放">
       <i class="ri-history-line" />
     </RouterLink>
     <div class="rail-spacer" />
-    <RouterLink class="rail-btn" :class="{ active: active === 'account' }" to="/login" title="账户">
+    <RouterLink class="rail-btn" :class="{ active: active === 'account' }" to="/account" title="账户">
       <i class="ri-user-3-line" />
     </RouterLink>
   </nav>

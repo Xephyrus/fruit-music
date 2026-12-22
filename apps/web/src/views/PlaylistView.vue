@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { api, type Song } from '../api/client'
+import { onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { api, songDetailBatched, type Song } from '../api/client'
+import { withPicParam } from '../api/pic'
 import SongList from '../components/SongList.vue'
 import { usePlayerStore } from '../stores/player'
 
@@ -10,29 +11,81 @@ const player = usePlayerStore()
 const title = ref('')
 const cover = ref('')
 const desc = ref('')
+const trackTotal = ref(0)
 const songs = ref<Song[]>([])
+const loading = ref(false)
+const loadingMore = ref(false)
 const error = ref('')
+const pendingIds = ref<Array<string | number>>([])
 
-onMounted(async () => {
+const PAGE = 200
+const FIRST_BATCH = 400
+
+async function loadPlaylist(id: string) {
+  loading.value = true
+  loadingMore.value = false
+  error.value = ''
+  songs.value = []
+  pendingIds.value = []
+  title.value = ''
+  cover.value = ''
+  desc.value = ''
+  trackTotal.value = 0
   try {
-    const id = String(route.params.id)
     const res = await api.playlistDetail(id)
+    const code = Number(res?.code ?? NaN)
+    if (code === 301 || code === 302) {
+      error.value = '需要登录后才能查看该歌单'
+      return
+    }
+    if (Number.isFinite(code) && code !== 200) {
+      error.value = res?.msg || res?.message || `加载失败（${code}）`
+      return
+    }
     const pl = res?.playlist
     title.value = pl?.name || '歌单'
-    cover.value = pl?.coverImgUrl || ''
-    desc.value = (pl?.description || '').slice(0, 120)
+    cover.value = pl?.coverImgUrl ? withPicParam(pl.coverImgUrl, 480) : ''
+    desc.value = (pl?.description || '').slice(0, 160)
     const trackIds: any[] = pl?.trackIds || []
-    const ids = trackIds.slice(0, 50).map((t) => t.id).join(',')
-    if (ids) {
-      const detail = await api.songDetail(ids)
-      songs.value = detail?.songs || []
+    trackTotal.value = trackIds.length || pl?.trackCount || pl?.tracks?.length || 0
+    const ids = trackIds.map((t) => t.id).filter(Boolean)
+    if (ids.length) {
+      const first = ids.slice(0, FIRST_BATCH)
+      pendingIds.value = ids.slice(FIRST_BATCH)
+      songs.value = await songDetailBatched(first, PAGE)
     } else {
       songs.value = pl?.tracks || []
     }
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
-})
+}
+
+async function loadMore() {
+  if (!pendingIds.value.length || loadingMore.value) return
+  loadingMore.value = true
+  error.value = ''
+  try {
+    const chunk = pendingIds.value.slice(0, FIRST_BATCH)
+    pendingIds.value = pendingIds.value.slice(FIRST_BATCH)
+    const more = await songDetailBatched(chunk, PAGE)
+    songs.value = songs.value.concat(more)
+  } catch (e: any) {
+    error.value = e?.message || '加载更多失败'
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+onMounted(() => loadPlaylist(String(route.params.id)))
+watch(
+  () => route.params.id,
+  (id) => {
+    if (id) void loadPlaylist(String(id))
+  },
+)
 
 async function playAll() {
   if (!songs.value.length) return
@@ -55,23 +108,31 @@ async function onPlay(song: Song, list: Song[]) {
 <template>
   <div>
     <div class="stage-tabs">
-      <button class="active" type="button">Overview</button>
-      <button type="button">Tracks</button>
+      <RouterLink to="/library">收藏</RouterLink>
+      <button class="stage-heading" type="button">歌单</button>
     </div>
 
     <section class="playlist-hero">
       <img v-if="cover" :src="cover" :alt="title" />
       <div>
-        <h1>{{ title }}</h1>
-        <p>{{ desc || `共 ${songs.length} 首曲目` }}</p>
+        <h1>{{ title || (loading ? '加载中…' : '歌单') }}</h1>
+        <p>
+          {{
+            desc ||
+            (trackTotal
+              ? `共 ${trackTotal} 首 · 已加载 ${songs.length} 首`
+              : `共 ${songs.length} 首曲目`)
+          }}
+        </p>
         <div class="hero-actions">
-          <button class="pill-btn primary" type="button" @click="playAll">
+          <button
+            class="pill-btn primary"
+            type="button"
+            :disabled="!songs.length || loading"
+            @click="playAll"
+          >
             <i class="ri-play-fill" />
-            Play all
-          </button>
-          <button class="pill-btn" type="button">
-            <i class="ri-heart-add-line" />
-            收藏
+            全部播放
           </button>
         </div>
       </div>
@@ -79,9 +140,18 @@ async function onPlay(song: Song, list: Song[]) {
 
     <div class="section-head">
       <h2>曲目列表</h2>
-      <span>{{ songs.length }} tracks</span>
+      <span>{{ songs.length }}{{ trackTotal > songs.length ? ` / ${trackTotal}` : '' }} 首</span>
     </div>
+    <p v-if="loading" class="status-line">正在加载曲目…</p>
     <p v-if="error" class="status-line error">{{ error }}</p>
-    <SongList :songs="songs" @play="onPlay" />
+    <SongList v-if="songs.length" :songs="songs" @play="onPlay" />
+    <p v-else-if="!loading && !error" class="status-line">暂无曲目</p>
+
+    <div v-if="pendingIds.length" class="library-more">
+      <button class="pill-btn" type="button" :disabled="loadingMore" @click="loadMore">
+        <i class="ri-add-line" />
+        {{ loadingMore ? '加载中…' : `加载更多（剩余 ${pendingIds.length}）` }}
+      </button>
+    </div>
   </div>
 </template>

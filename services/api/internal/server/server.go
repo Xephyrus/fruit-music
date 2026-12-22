@@ -2,9 +2,7 @@ package server
 
 import (
 	"bytes"
-	"crypto/sha1"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"fruit-music/services/api/internal/config"
@@ -23,20 +20,24 @@ import (
 	"fruit-music/services/api/internal/unblock"
 )
 
-//go:embed assets/favicon.ico
+//go:embed assets/favicon.png
 var staticAssets embed.FS
 
 type Server struct {
 	Mux    *http.ServeMux
 	Client *netease.Client
 	cache  *memoryCache
+	routes int
+	startedAt time.Time
 }
 
 func New(cli *netease.Client, defs []module.Def) *Server {
 	s := &Server{
-		Mux:    http.NewServeMux(),
-		Client: cli,
-		cache:  newMemoryCache(2 * time.Minute),
+		Mux:       http.NewServeMux(),
+		Client:    cli,
+		cache:     newMemoryCache(),
+		routes:    len(defs),
+		startedAt: time.Now().UTC(),
 	}
 	s.mount(defs)
 	return s
@@ -48,6 +49,8 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) mount(defs []module.Def) {
 	s.Mux.HandleFunc("/favicon.ico", serveFavicon)
+	s.Mux.HandleFunc("/health", s.serveHealth)
+	s.Mux.HandleFunc("/healthz", s.serveHealth)
 
 	s.Mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
@@ -69,8 +72,28 @@ func (s *Server) mount(defs []module.Def) {
 	}
 }
 
+func (s *Server) serveHealth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	body := map[string]any{
+		"status":  "ok",
+		"service": "fruit-music-api",
+		"uptime":  time.Since(s.startedAt).Round(time.Second).String(),
+		"routes":  s.routes,
+	}
+	if r.Method == http.MethodHead {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
 func serveFavicon(w http.ResponseWriter, r *http.Request) {
-	serveAsset(w, r, "assets/favicon.ico", "image/x-icon")
+	// Small PNG served at classic favicon path (modern browsers accept it).
+	serveAsset(w, r, "assets/favicon.png", "image/png")
 }
 
 func serveAsset(w http.ResponseWriter, r *http.Request, name, contentType string) {
@@ -300,24 +323,35 @@ func (s *Server) cacheMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// Skip binary/static assets (favicon etc.)
-		if strings.Contains(r.URL.Path, ".") {
+		// Skip binary/static assets and health probes
+		if strings.Contains(r.URL.Path, ".") || r.URL.Path == "/health" || r.URL.Path == "/healthz" {
 			next.ServeHTTP(w, r)
 			return
 		}
-		key := cacheKey(r)
+
+		policy := cachePolicyFor(r.URL.Path)
+		if policy.ttl <= 0 {
+			w.Header().Set("X-Cache", "BYPASS")
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		key := cacheKey(r, policy.includeCookie)
 		if b, ok := s.cache.Get(key); ok {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.Header().Set("X-Cache", "HIT")
+			w.Header().Set("X-Cache-TTL", policy.ttl.String())
 			w.WriteHeader(200)
 			_, _ = w.Write(b)
 			return
 		}
+
 		buf := &bytes.Buffer{}
 		cw := &captureWriter{ResponseWriter: w, buf: buf, code: 200}
+		cw.Header().Set("X-Cache", "MISS")
 		next.ServeHTTP(cw, r)
 		if cw.code == 200 && buf.Len() > 0 {
-			s.cache.Set(key, buf.Bytes())
+			s.cache.Set(key, buf.Bytes(), policy.ttl)
 		}
 	})
 }
@@ -336,46 +370,6 @@ func (c *captureWriter) WriteHeader(code int) {
 func (c *captureWriter) Write(b []byte) (int, error) {
 	_, _ = c.buf.Write(b)
 	return c.ResponseWriter.Write(b)
-}
-
-func cacheKey(r *http.Request) string {
-	h := sha1.New()
-	_, _ = io.WriteString(h, r.Method+"|"+r.URL.RequestURI()+"|"+r.Header.Get("Cookie"))
-	return hex.EncodeToString(h.Sum(nil))
-}
-
-type memoryCache struct {
-	mu   sync.Mutex
-	ttl  time.Duration
-	data map[string]cacheItem
-}
-
-type cacheItem struct {
-	expire time.Time
-	body   []byte
-}
-
-func newMemoryCache(ttl time.Duration) *memoryCache {
-	return &memoryCache{ttl: ttl, data: map[string]cacheItem{}}
-}
-
-func (c *memoryCache) Get(k string) ([]byte, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	it, ok := c.data[k]
-	if !ok || time.Now().After(it.expire) {
-		delete(c.data, k)
-		return nil, false
-	}
-	return it.body, true
-}
-
-func (c *memoryCache) Set(k string, b []byte) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	cp := make([]byte, len(b))
-	copy(cp, b)
-	c.data[k] = cacheItem{expire: time.Now().Add(c.ttl), body: cp}
 }
 
 func isFalsey(v any) bool {
