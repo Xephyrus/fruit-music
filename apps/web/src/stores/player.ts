@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { api, artistName, coverOf, type Song } from '../api/client'
 import { toHttpsUrl } from '../api/pic'
 import { useHistoryStore, type PlayerSession } from './history'
+import { useNoticeStore } from './notice'
 import { useUserStore } from './user'
 import { loadJSON, saveJSON } from '../utils/storage'
 import {
@@ -62,6 +63,7 @@ function songDurationSec(song: Song | null | undefined) {
 
 export const usePlayerStore = defineStore('player', () => {
   const history = useHistoryStore()
+  const notice = useNoticeStore()
   const user = useUserStore()
   const savedSession = history.session
 
@@ -163,6 +165,11 @@ export const usePlayerStore = defineStore('player', () => {
     audio.value.muted = muted.value || volume.value <= 0.001
   }
 
+  function stopAudio() {
+    audio.value?.pause()
+    currentUrl.value = ''
+  }
+
   function persistNow() {
     const song = current.value
     if (song) {
@@ -212,8 +219,10 @@ export const usePlayerStore = defineStore('player', () => {
         void advance('auto')
       })
       audio.value.addEventListener('error', () => {
-        lastError.value = '音频加载失败'
+        const message = '音频加载失败，请稍后重试'
+        lastError.value = message
         playing.value = false
+        notice.show(message, 'error')
       })
       audio.value.addEventListener('loadedmetadata', () => {
         if (!audio.value) return
@@ -346,7 +355,7 @@ export const usePlayerStore = defineStore('player', () => {
         return
       }
       if (reason === 'auto' && playMode.value === 'single') {
-        await playAt(index.value, 0, { resume: false })
+        await playAt(index.value, { resume: false })
         return
       }
       if (reason === 'prev') {
@@ -354,10 +363,10 @@ export const usePlayerStore = defineStore('player', () => {
           seekTo(0)
           return
         }
-        await playAt(pickPrevIndex(), 0, { resume: false })
+        await playAt(pickPrevIndex(), { resume: false })
         return
       }
-      await playAt(pickNextIndex(), 0, { resume: false })
+      await playAt(pickNextIndex(), { resume: false })
     } catch {
       /* lastError set */
     }
@@ -426,17 +435,10 @@ export const usePlayerStore = defineStore('player', () => {
 
   async function playAt(
     i: number,
-    attempted = 0,
     opts: { resumeAt?: number; resume?: boolean } = {},
   ): Promise<void> {
     if (!queue.value.length) return
-    if (attempted >= queue.value.length) {
-      playing.value = false
-      lastError.value = '暂无可用音源'
-      throw new Error(lastError.value)
-    }
     const nextIndex = ((i % queue.value.length) + queue.value.length) % queue.value.length
-    const switching = nextIndex !== index.value || attempted === 0
     index.value = nextIndex
     const song = queue.value[index.value]
 
@@ -449,27 +451,45 @@ export const usePlayerStore = defineStore('player', () => {
     currentTime.value = resumeTo
     progress.value = 0
     playableEnd.value = 0
-    if (switching && resumeTo <= 0) {
+    if (resumeTo <= 0) {
       duration.value = songDurationSec(song)
     }
 
     void loadLyrics(song.id)
-    const { url, loginWall, trialEnd } = await resolvePlayUrl(song.id)
+    let resolved: { url: string; loginWall: boolean; trialEnd: number }
+    try {
+      resolved = await resolvePlayUrl(song.id)
+    } catch (e: any) {
+      const message = e?.message || '音源获取失败，请稍后重试'
+      stopAudio()
+      playing.value = false
+      lastError.value = message
+      notice.show(message, 'error')
+      syncMediaSession()
+      return
+    }
+    const { url, loginWall, trialEnd } = resolved
     if (!url) {
-      // Privilege / VIP wall for guests → prompt login; otherwise try next track.
-      if (!user.isLoggedIn && loginWall) {
-        playing.value = false
-        lastError.value = LOGIN_REQUIRED_MSG
-        throw new Error(LOGIN_REQUIRED_MSG)
-      }
-      if (user.isLoggedIn && loginWall) {
-        lastError.value = '暂无可用音源（可能需要会员），已跳过'
-      } else {
-        lastError.value = '暂无可用音源，已跳过'
-      }
-      return playAt(index.value + 1, attempted + 1, { ...opts, resume: false })
+      // Stay on this track. Never scan the rest of the queue on a failed
+      // resolve: each miss can trigger 3 upstream requests and rate limits.
+      const message =
+        !user.isLoggedIn && loginWall
+          ? LOGIN_REQUIRED_MSG
+          : user.isLoggedIn && loginWall
+            ? '暂无可用音源，可能需要会员'
+            : '暂无可用音源，请稍后重试或切换歌曲'
+      stopAudio()
+      playing.value = false
+      currentTime.value = 0
+      progress.value = 0
+      lastError.value = message
+      notice.show(message, 'error', 4500)
+      syncMediaSession()
+      persistNow()
+      return
     }
     lastError.value = ''
+    notice.dismiss()
     playableEnd.value = trialEnd > 0 ? trialEnd : 0
     if (playableEnd.value > 0) {
       duration.value = Math.max(songDurationSec(song), duration.value, playableEnd.value)
@@ -495,7 +515,9 @@ export const usePlayerStore = defineStore('player', () => {
       syncMediaSession()
     } catch (e: any) {
       playing.value = false
-      lastError.value = e?.message || '播放失败'
+      const message = e?.message || '播放失败，请稍后重试'
+      lastError.value = message
+      notice.show(message, 'error')
       throw e
     }
   }
@@ -561,7 +583,7 @@ export const usePlayerStore = defineStore('player', () => {
     shuffleBag = []
     if (playMode.value === 'shuffle') refillShuffleBag(index.value)
     // Explicit track pick starts from 0 unless caller asks to resume
-    await playAt(index.value, 0, {
+    await playAt(index.value, {
       resume: opts?.resume === true,
       resumeAt: opts?.resumeAt,
     })
@@ -569,7 +591,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   async function playQueueIndex(i: number) {
     if (i < 0 || i >= queue.value.length) return
-    await playAt(i, 0, { resume: false })
+    await playAt(i, { resume: false })
   }
 
   function removeFromQueue(i: number) {
@@ -590,7 +612,7 @@ export const usePlayerStore = defineStore('player', () => {
     else if (wasCurrent) index.value = Math.min(index.value, queue.value.length - 1)
     if (playMode.value === 'shuffle') refillShuffleBag(index.value)
     persistNow()
-    if (wasCurrent) void playAt(index.value, 0, { resume: false })
+    if (wasCurrent) void playAt(index.value, { resume: false })
   }
 
   async function toggle() {
@@ -620,6 +642,7 @@ export const usePlayerStore = defineStore('player', () => {
         await el.play()
         playing.value = true
         lastError.value = ''
+        notice.dismiss()
         if (song) recordPlay(song)
         syncMediaSession()
       } catch (e: any) {

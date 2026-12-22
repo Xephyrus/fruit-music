@@ -7,6 +7,7 @@ import TopChrome from './components/TopChrome.vue'
 import PlayerBar from './components/PlayerBar.vue'
 import LyricPanel from './components/LyricPanel.vue'
 import QueuePanel from './components/QueuePanel.vue'
+import NoticeToast from './components/NoticeToast.vue'
 import { useUserStore } from './stores/user'
 import { usePlayerStore } from './stores/player'
 
@@ -46,5 +47,6 @@ onMounted(() => {
       </main>
       <PlayerBar />
     </div>
+    <NoticeToast />
   </div>
 </template>

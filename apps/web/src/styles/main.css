@@ -1512,6 +1512,63 @@ img { display: block; max-width: 100%; }
   transform: translateY(14px) scale(0.97);
   filter: blur(2px);
 }
+
+.notice-toast {
+  position: fixed;
+  right: 24px;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 0.72rem 0.75rem 0.72rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 48%, transparent);
+  background: rgba(12, 18, 15, 0.94);
+  color: var(--ink);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+.notice-toast > i {
+  flex: 0 0 auto;
+  color: var(--danger);
+  font-size: 1.15rem;
+}
+.notice-toast.is-info {
+  border-color: var(--stroke);
+}
+.notice-toast.is-info > i {
+  color: var(--accent-2);
+}
+.notice-toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notice-toast .notice-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+.notice-toast .notice-close:hover {
+  color: var(--ink);
+}
+.notice-toast-enter-active,
+.notice-toast-leave-active {
+  transition:
+    opacity 0.22s var(--ease),
+    transform 0.22s var(--ease);
+}
+.notice-toast-enter-from,
+.notice-toast-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bg-scene,
   .side-rail,
@@ -1532,6 +1589,10 @@ img { display: block; max-width: 100%; }
   .lyric-line,
   .progress-track > i {
     transition: none !important;
+  }
+  .notice-toast-enter-active,
+  .notice-toast-leave-active {
+    transition-duration: 0.01ms;
   }
 }
 
@@ -1854,6 +1915,15 @@ img { display: block; max-width: 100%; }
 }
 
 @media (max-width: 720px) {
+  .notice-toast {
+    left: 12px;
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    padding: 0.68rem 0.7rem 0.68rem 0.8rem;
+    font-size: 0.86rem;
+  }
   .playlist-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
