@@ -91,7 +91,7 @@ pnpm dev:web    # Vite   → http://127.0.0.1:5173
 
 浏览器打开 `http://127.0.0.1:5173`。开发态经 Vite 同源代理 `/ncm` → API `3080`（登录 `Set-Cookie` 挂在前端源上，避免跨源丢 Cookie）。生产或直连可用环境变量 `VITE_API_BASE` 覆盖。
 
-Windows 上仓库根 `.npmrc` 指定 `script-shell=powershell.exe`，前端脚本经 `node` 直接启动 Vite，避免 Ctrl+C 时出现 cmd 中文批处理提示乱码。
+Windows 上前端脚本经 `node` 直接启动 Vite；若仍遇到 cmd 批处理乱码提示，可在本地执行（勿提交）`pnpm config set script-shell powershell.exe --location project`。
 
 ### API 开发说明
 
@@ -164,7 +164,6 @@ scripts/build-api.mjs 生产/CI 用 API 二进制构建
 deploy/aliyun         阿里云 ECS 部署 Compose / 环境模板 / 网关片段
 docs/screenshots      响应式适配演示截图
 .github/workflows     GitHub Actions CI
-.npmrc                Windows 下用 PowerShell 跑脚本，避免 cmd 批处理乱码提示
 ```
 
 前端细节见 [apps/web/README.md](apps/web/README.md)。
@@ -241,6 +240,7 @@ GitHub Actions：[`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 - 触发：`push` / `pull_request`（`main` / `master`）
 - 工具链：Go **1.27.5**、Node.js **22**、pnpm **12.30.1**
+- Actions：`actions/checkout@v7`、`actions/setup-go@v7`、`actions/setup-node@v7`、`pnpm/action-setup@v6`（Node 24 runtime，避免 Node 20 弃用警告）
 - `quality`：`pnpm install --frozen-lockfile` → `go test ./...` → 构建 API 二进制 → 构建 Web
 - `docker`：quality 通过后构建 API 镜像（不推送）
 

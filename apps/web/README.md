@@ -45,4 +45,4 @@ pnpm build:web
 
 底栏播放器支持进度、音量、歌词面板、播放模式，以及本地会话恢复。未登录且拿不到播放地址时提示登录并提供「去登录」链接，不再自动跳下一首。宽屏为左侧导航，窄屏为顶部导航。
 
-开发脚本通过 `node ./node_modules/vite/bin/vite.js` 启动（见 `package.json`），配合仓库根 `.npmrc` 的 PowerShell `script-shell`，减轻 Windows 下 Ctrl+C 乱码提示。
+开发脚本通过 `node ./node_modules/vite/bin/vite.js` 启动（见 `package.json`），减轻 Windows 下经 `vite.CMD` 触发的 Ctrl+C 乱码提示。
