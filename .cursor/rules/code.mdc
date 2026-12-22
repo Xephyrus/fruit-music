@@ -1,0 +1,26 @@
+---
+description: Fruit Music 代码规范（Vue / TS / 前端结构）
+globs: apps/web/**/*.{ts,vue,css}
+alwaysApply: false
+---
+
+# 代码规范
+
+## 原则
+- 只改任务需要的代码；不做无关重构或顺手「优化」
+- 复用现有组件、store、工具；新抽象仅在确实重复时引入
+- 不写用户未要求的 markdown 文档
+
+## Vue / TypeScript
+- `<script setup lang="ts">`；状态用 Pinia，不在多处复制播放逻辑
+- API 调用走 `api/client.ts`；URL / 图片用既有 `toHttpsUrl`、`withPicParam`
+- 错误用 `lastError` / 局部 `error` 文案展示，避免裸 `console` 充当 UX
+- 优先早期返回；避免深嵌套
+
+## 资源与样式
+- 静态图 / 笔划 SVG 放 `apps/web/src/assets/`
+- 全局视觉在 `styles/main.css`；用 CSS 变量（`--accent`、`--accent-2` 等）
+- 响应式断点沿用现有：`960` / `720` / `480`
+
+## 提交
+- 仅在用户明确要求时 commit；信息用中文、说清动机

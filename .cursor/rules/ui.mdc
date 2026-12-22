@@ -1,0 +1,26 @@
+---
+description: Fruit Music UI 视觉规范（玻璃拟态、标题笔划、播放器）
+globs: apps/web/**/*.{vue,css,svg}
+alwaysApply: false
+---
+
+# UI 规范
+
+## 视觉语言
+- 玻璃拟态：半透明面板 + 模糊背景；避免默认紫渐变 / 厚重多层阴影
+- 强调色：`--accent`（金）与 `--accent-2`（绿）；进度条与标题笔划共用  
+  `linear-gradient(90deg, var(--accent-2), var(--accent))`
+- 字重加粗用 `500` / `600`，不用 `700+`
+
+## 标题装饰
+- 每页顶栏（`stage-tabs` 当前项 / `stage-heading`）至多一道笔划
+- 笔划参考 easypost `guide-image` 丝带：左粗圆头、右细渐隐、斜度平缓
+- 资源：`assets/title-brush.svg`；分区小标题（`section-head h2`）不加笔划
+
+## 播放器
+- 小屏：封面 + 文案 | 紧凑控件组 | 通栏进度；歌词点封面，可保留音量
+- 播放主按钮略大于切歌 / 工具图标；圆底 SVG 图标，勿再套白底圆
+- 会员试听：结点为细刻度 + 暗区，勿用粗菱形装饰
+
+## 响应式
+- `≤960` 迷你播放器；`≤720` / `≤480` 继续收字号与间距，勿挤掉歌名

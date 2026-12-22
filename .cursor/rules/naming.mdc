@@ -1,0 +1,21 @@
+---
+description: Fruit Music 命名规范（文件、符号、CSS）
+alwaysApply: true
+---
+
+# 命名规范
+
+## 文件与目录
+- 工具 / 资源 / 样式模块：`kebab-case`（例：`focus-trap.ts`、`title-brush.svg`）
+- Vue 组件：`PascalCase.vue`（例：`PlayerBar.vue`、`PlayCircleIcon.vue`）
+- Pinia store：`camelCase.ts` 放在 `stores/`（例：`player.ts`）
+- 禁止新文件使用 `camelCase` 文件名（如 `focusTrap.ts`）
+
+## 代码符号
+- 函数 / 变量：`camelCase`（`trapTabKey`、`playableEnd`）
+- 类型 / 接口：`PascalCase`（`PlayMode`、`Song`）
+- 常量：`UPPER_SNAKE`（`LOGIN_REQUIRED_MSG`、`PLAY_MODES`）
+- CSS 类：`kebab-case`，按区块前缀（`player-dock`、`stage-tabs`、`chrome-nav-dir`）
+
+## 导入路径
+- 与文件名一致；重命名文件时同步更新所有 import

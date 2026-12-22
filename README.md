@@ -11,7 +11,7 @@
 ![pnpm](https://img.shields.io/badge/pnpm-12.30.1-F69220?logo=pnpm&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-API-2496ED?logo=docker&logoColor=white)
 
-网易云音乐风格的本地听歌台：Go API + Vue 3 Web 客户端，支持推荐歌单、搜索、收藏、手机验证码登录、底栏播放器与歌词面板，桌面 / 平板 / 手机响应式布局。
+网易云音乐风格的本地听歌台：Go API + Vue 3 Web 客户端，支持推荐歌单、搜索、收藏、手机验证码登录、播放队列、键盘快捷键、歌词面板与响应式布局。
 
 ## 在线服务
 
@@ -130,21 +130,40 @@ curl -s "http://127.0.0.1:3080/song/url/v1?id=347230&level=exhigh"
 
 - 约 400+ 路由；登录 / 搜索 / 播放 URL / 歌词 / 歌单 / 用户资料等为手工实现
 - weapi / eapi / xeapi、匿名 token、可选解灰
+- 播放 URL 按音质选择编码（`lossless` / `hires` / `jymaster` 走 FLAC，其余默认 MP3）；空音源响应不写入缓存，避免瞬时失败被缓存 10 分钟
 - 按路由内存缓存（如歌词 1 天、歌单详情 30 分钟、播放 URL 10 分钟且按 Cookie 区分；登录 / 验证码等不缓存）
 - `GET /health`、`GET /healthz` 健康检查（Docker / 编排探测）
 - 品牌图标（`favicon`）
 
 **Web**
 
-- 首页推荐、搜索、歌单详情与播放
+- 首页推荐、搜索、歌单详情与播放；请求具备错误提示、空结果提示与搜索 / 歌单切换时的竞态保护
 - 账户页 `/account`：手机号 + 短信验证码登录（前端校验大陆 11 位号与 4–8 位数字验证码）、个人资料；`/login` 重定向至此
-- 收藏 `/library`：我创建 / 收藏的歌单（需登录）
-- 最近播放、底栏播放器、歌词面板（含关闭过渡）
-- 未登录且无法获取音源时提示登录（不再静默跳下一首）；播放栏提供「去登录」入口
-- 播放模式（列表循环 / 单曲循环 / 随机）、音量与进度
+- 收藏 `/library`：我创建 / 收藏的歌单（需登录），并展示「我喜欢的音乐」（首批 100 首可直接播放）
+- 最近播放与播放历史：记录续播位置、支持从上次进度继续播放、可单条移除
+- 底栏播放器、歌词面板（含关闭过渡）与播放队列面板（切歌、移出队列、当前曲高亮、互斥开关）
+- 播放模式：列表循环 → 不连播 → 单曲循环 → 随机播放；随机模式一轮内不重复，上一首可回退
+- VIP 试听：进度条按完整曲长显示，暗区和细刻度标记试听终点，拖动与快捷键在可播区间内生效
+- 键盘快捷键与 Media Session（系统媒体控制 / 锁屏元数据）；歌词与队列面板打开时焦点进入面板、Tab 循环、Esc 关闭
+- 未登录且无法获取音源时提示登录（不再静默跳下一首）；播放栏提供「去登录」入口；播放成功后自动清除错误
 - 本地搜索记录、播放历史与会话恢复（刷新后恢复曲目，不自动播放）
 - 响应式壳层：宽屏侧栏 + 窄屏顶栏导航
 - 媒体 URL 强制 HTTPS，避免生产环境混合内容拦截
+
+### 播放器快捷键
+
+焦点在输入框、文本域、下拉框或可编辑区域时不拦截快捷键；歌词 / 队列面板打开时仅保留 `L` / `Q` 切换。
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `Space` | 播放 / 暂停 |
+| `←` / `→` | 快退 / 快进 5 秒 |
+| `↑` / `↓` | 音量升高 / 降低 5% |
+| `N` / `P` | 下一首 / 上一首 |
+| `M` | 静音 / 取消静音 |
+| `L` | 打开 / 关闭歌词面板（并关闭队列） |
+| `Q` | 打开 / 关闭播放队列（并关闭歌词） |
+| `Esc` | 关闭当前打开的歌词 / 队列面板 |
 
 主要路由：
 
@@ -214,13 +233,15 @@ docker save -o dist/fruit-music-api-prod.tar fruit-music-api:prod
 
 ```bash
 cd /opt/fruit-music
+# 加载前保留当前可回滚镜像
+docker tag fruit-music-api:prod fruit-music-api:rollback-$(date +%Y%m%d-%H%M%S)
 docker load -i dist/fruit-music-api-prod.tar
 docker compose -f deploy/aliyun/docker-compose.yml --env-file .env.docker \
   up -d --no-build --wait --wait-timeout 90
 sudo bash deploy/aliyun/up.sh
 ```
 
-只更新环境变量或脚本后，使用 `--force-recreate fruit-music-api` 让容器重新读取 `.env.docker`。镜像打标签后可直接重建回滚。
+只更新环境变量或脚本后，使用 `--force-recreate fruit-music-api` 让容器重新读取 `.env.docker`。需要回滚时把保留的镜像重新标记为 `fruit-music-api:prod`，再执行 `docker compose ... up -d --no-build --force-recreate --wait` 即可。2026-12-22 本次后端更新前的镜像保留为 `fruit-music-api:rollback-20261222-1720`。
 
 ### HTTPS 网关（一次性配置）
 
