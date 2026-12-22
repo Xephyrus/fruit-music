@@ -328,18 +328,12 @@ onBeforeUnmount(() => {
         @pointerdown.prevent="onProgressPointer"
       >
         <i :style="{ width: progress + '%' }" />
-        <span
-          v-if="trialMarkPct > 0"
-          class="progress-trial-dim"
-          :style="{ left: trialMarkPct + '%' }"
-          aria-hidden="true"
-        />
-        <span
+        <b
           v-if="trialMarkPct > 0"
           class="progress-trial-mark"
           :style="{ left: trialMarkPct + '%' }"
-          title="试听结束，完整播放需会员"
-          role="presentation"
+          title="试听终点"
+          aria-hidden="true"
         />
         <b class="progress-thumb" :style="{ left: progress + '%' }" />
       </div>

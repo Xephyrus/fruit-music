@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { api, enrichSongsWithDetail, type Song } from '../api/client'
 import SongList from '../components/SongList.vue'
+import SongListSkeleton from '../components/SongListSkeleton.vue'
 import { usePlayerStore } from '../stores/player'
 import { useHistoryStore } from '../stores/history'
 
@@ -107,14 +108,15 @@ function removeChip(keyword: string, e: Event) {
 
     <div class="section-head">
       <h2>搜索结果</h2>
-      <span v-if="songs.length">{{ songs.length }} 首</span>
+      <span v-if="loading" class="skel skel-chip" aria-hidden="true" />
+      <span v-else-if="songs.length">{{ songs.length }} 首</span>
     </div>
-    <p v-if="loading" class="status-line">搜索中…</p>
-    <p v-if="error" class="status-line error">{{ error }}</p>
-    <p v-else-if="!loading && searched && !songs.length" class="status-line">
-      没有找到相关歌曲
-    </p>
-    <p v-else-if="!loading && !searched" class="status-line">输入关键词开始搜索</p>
-    <SongList :songs="songs" @play="onPlay" />
+    <p v-if="error && !loading" class="status-line error">{{ error }}</p>
+    <SongListSkeleton v-if="loading" :rows="8" label="正在搜索" />
+    <template v-else>
+      <p v-if="searched && !songs.length" class="status-line">没有找到相关歌曲</p>
+      <p v-else-if="!searched" class="status-line">输入关键词开始搜索</p>
+      <SongList v-if="songs.length" :songs="songs" @play="onPlay" />
+    </template>
   </div>
 </template>

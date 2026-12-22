@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { usePlayerStore } from '../stores/player'
+import LyricLinesSkeleton from './LyricLinesSkeleton.vue'
 import { trapTabKey } from '../utils/focus-trap'
 
 const player = usePlayerStore()
@@ -105,7 +106,7 @@ function onLineClick(i: number) {
       </div>
 
       <div ref="scroller" class="lyric-scroll" @wheel="onUserScroll" @touchmove="onUserScroll">
-        <p v-if="lyricLoading" class="lyric-status">歌词加载中…</p>
+        <LyricLinesSkeleton v-if="lyricLoading" />
         <p v-else-if="lyricError" class="lyric-status">{{ lyricError }}</p>
         <p v-else-if="!lyricLines.length" class="lyric-status">暂无歌词</p>
         <template v-else>

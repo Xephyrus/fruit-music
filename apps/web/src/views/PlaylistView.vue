@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api, songDetailBatched, type Song } from '../api/client'
 import { withPicParam } from '../api/pic'
 import SongList from '../components/SongList.vue'
+import SongListSkeleton from '../components/SongListSkeleton.vue'
 import { usePlayerStore } from '../stores/player'
 
 const route = useRoute()
@@ -121,49 +122,71 @@ async function onPlay(song: Song, list: Song[]) {
       <button class="stage-heading" type="button">歌单</button>
     </div>
 
-    <section class="playlist-hero">
-      <img v-if="cover" :src="cover" :alt="title" />
-      <div>
-        <h1>{{ title || (loading ? '加载中…' : '歌单') }}</h1>
-        <p>
-          {{
-            desc ||
-            (trackTotal
-              ? `共 ${trackTotal} 首 · 已加载 ${songs.length} 首`
-              : `共 ${songs.length} 首曲目`)
-          }}
-        </p>
-        <div class="hero-actions">
-          <button
-            class="pill-btn primary"
-            type="button"
-            :disabled="!songs.length || loading"
-            @click="playAll"
-          >
-            <i class="ri-play-fill" />
-            全部播放
-          </button>
+    <!-- Skeleton: keep page geometry while playlist meta loads -->
+    <template v-if="loading && !title && !songs.length">
+      <section class="playlist-hero playlist-skeleton" aria-busy="true" aria-label="正在加载歌单">
+        <div class="skel skel-cover" />
+        <div class="skel-copy">
+          <div class="skel skel-title" />
+          <div class="skel skel-line" />
+          <div class="skel skel-line short" />
+          <div class="skel skel-btn" />
         </div>
+      </section>
+      <div class="section-head">
+        <h2>曲目列表</h2>
+        <span class="skel skel-chip" aria-hidden="true" />
       </div>
-    </section>
+      <SongListSkeleton :rows="8" label="正在加载曲目" />
+    </template>
 
-    <div class="section-head">
-      <h2>曲目列表</h2>
-      <span>{{ songs.length }}{{ trackTotal > songs.length ? ` / ${trackTotal}` : '' }} 首</span>
-    </div>
-    <p v-if="loading" class="status-line">正在加载曲目…</p>
-    <p v-if="error" class="status-line error">
-      {{ error }}
-      <RouterLink v-if="needLogin" class="inline-login-link" to="/account">去登录</RouterLink>
-    </p>
-    <SongList v-if="songs.length" :songs="songs" @play="onPlay" />
-    <p v-else-if="!loading && !error" class="status-line">暂无曲目</p>
+    <template v-else>
+      <section class="playlist-hero">
+        <img v-if="cover" :src="cover" :alt="title" />
+        <div v-else class="playlist-hero-ph" aria-hidden="true">
+          <i class="ri-play-list-2-line" />
+        </div>
+        <div>
+          <h1>{{ title || '歌单' }}</h1>
+          <p>
+            {{
+              desc ||
+              (trackTotal
+                ? `共 ${trackTotal} 首 · 已加载 ${songs.length} 首`
+                : `共 ${songs.length} 首曲目`)
+            }}
+          </p>
+          <div class="hero-actions">
+            <button
+              class="pill-btn primary"
+              type="button"
+              :disabled="!songs.length"
+              @click="playAll"
+            >
+              <i class="ri-play-fill" />
+              全部播放
+            </button>
+          </div>
+        </div>
+      </section>
 
-    <div v-if="pendingIds.length" class="library-more">
-      <button class="pill-btn" type="button" :disabled="loadingMore" @click="loadMore">
-        <i class="ri-add-line" />
-        {{ loadingMore ? '加载中…' : `加载更多（剩余 ${pendingIds.length}）` }}
-      </button>
-    </div>
+      <div class="section-head">
+        <h2>曲目列表</h2>
+        <span>{{ songs.length }}{{ trackTotal > songs.length ? ` / ${trackTotal}` : '' }} 首</span>
+      </div>
+      <p v-if="error" class="status-line error">
+        {{ error }}
+        <RouterLink v-if="needLogin" class="inline-login-link" to="/account">去登录</RouterLink>
+      </p>
+      <SongList v-if="songs.length" :songs="songs" @play="onPlay" />
+      <p v-else-if="!error" class="status-line">暂无曲目</p>
+
+      <div v-if="pendingIds.length" class="library-more">
+        <button class="pill-btn" type="button" :disabled="loadingMore" @click="loadMore">
+          <i :class="loadingMore ? 'ri-loader-4-line spin' : 'ri-add-line'" />
+          {{ loadingMore ? '加载中' : `加载更多（剩余 ${pendingIds.length}）` }}
+        </button>
+      </div>
+    </template>
   </div>
 </template>

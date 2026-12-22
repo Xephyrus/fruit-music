@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '../api/client'
 import { toHttpsUrl } from '../api/pic'
+import PlaylistGridSkeleton from '../components/PlaylistGridSkeleton.vue'
 
 const lists = ref<any[]>([])
 const banners = ref<any[]>([])
@@ -57,21 +58,23 @@ onMounted(async () => {
             <i class="ri-play-fill" />
             打开推荐
           </RouterLink>
+          <span v-else-if="loading" class="skel skel-pill-btn" aria-hidden="true" />
         </div>
       </div>
-      <div class="hero-visual">
+      <div class="hero-visual" :aria-busy="loading && !heroCover">
         <img v-if="heroCover" :src="heroCover" alt="" />
+        <div v-else-if="loading" class="skel skel-hero-visual" aria-hidden="true" />
       </div>
     </section>
 
     <div class="section-head">
       <h2>推荐歌单</h2>
-      <span v-if="loading">加载中…</span>
+      <span v-if="loading" class="skel skel-chip" aria-hidden="true" />
       <span v-else>{{ lists.length }} 个精选</span>
     </div>
-    <p v-if="loading" class="status-line">正在加载推荐…</p>
-    <p v-else-if="err" class="status-line error">{{ err }}</p>
-    <div v-else class="playlist-grid">
+    <p v-if="err && !loading" class="status-line error">{{ err }}</p>
+    <PlaylistGridSkeleton v-if="loading" :cards="12" label="正在加载推荐歌单" />
+    <div v-else-if="lists.length" class="playlist-grid">
       <RouterLink
         v-for="p in lists"
         :key="p.id"

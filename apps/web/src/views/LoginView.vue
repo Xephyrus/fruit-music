@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import LoginIcon from '../components/icons/LoginIcon.vue'
+import LogoutIcon from '../components/icons/LogoutIcon.vue'
 import { useUserStore } from '../stores/user'
 
 const PHONE_RE = /^1[3-9]\d{9}$/
@@ -64,6 +66,16 @@ const canSendCaptcha = computed(
 const canSubmit = computed(
   () => phoneValid.value && captchaValid.value && !loggingIn.value,
 )
+
+/** Only link stats that have a real destination in the app. */
+function statTo(key: string): string | null {
+  if (key === 'follows') return '/account/follows'
+  if (key === 'followeds') return '/account/followeds'
+  if (key === 'event') return '/account/events'
+  if (key === 'playlist') return '/library'
+  return null
+}
+
 
 function digitsOnly(value: string, maxLen: number) {
   return value.replace(/\D/g, '').slice(0, maxLen)
@@ -188,22 +200,27 @@ onUnmounted(() => {
         <p v-else class="profile-signature is-empty">暂无个人签名</p>
 
         <div class="profile-stats" aria-label="账号数据">
-          <RouterLink
-            v-for="item in user.stats"
-            :key="item.key"
-            class="profile-stat is-link"
-            to="/library"
-          >
-            <strong>{{ item.value }}</strong>
-            <span>{{ item.label }}</span>
-          </RouterLink>
+          <template v-for="item in user.stats" :key="item.key">
+            <RouterLink
+              v-if="statTo(item.key)"
+              class="profile-stat is-link"
+              :to="statTo(item.key)!"
+            >
+              <strong>{{ item.value }}</strong>
+              <span>{{ item.label }}</span>
+            </RouterLink>
+            <div v-else class="profile-stat">
+              <strong>{{ item.value }}</strong>
+              <span>{{ item.label }}</span>
+            </div>
+          </template>
         </div>
 
         <p v-if="extraBits.length" class="profile-extra">{{ extraBits.join(' · ') }}</p>
         <p v-else-if="user.detailLoading" class="profile-extra">正在同步资料…</p>
 
         <button class="pill-btn profile-logout" type="button" @click="onLogout">
-          <i class="ri-logout-box-r-line" />
+          <LogoutIcon />
           退出登录
         </button>
       </template>
@@ -264,7 +281,7 @@ onUnmounted(() => {
             </p>
           </div>
           <button class="pill-btn primary login-submit" type="submit" :disabled="!canSubmit">
-            <i class="ri-login-box-line" />
+            <LoginIcon />
             {{ loggingIn ? '登录中…' : '登录' }}
           </button>
         </form>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { RouterLink } from 'vue-router'
+import LoginIcon from './icons/LoginIcon.vue'
 import { useUserStore } from '../stores/user'
 
 const router = useRouter()
@@ -57,7 +58,7 @@ function refresh() {
         <em>{{ user.displayName }}</em>
       </RouterLink>
       <RouterLink v-else class="user-chip" to="/account" title="登录">
-        <i class="ri-login-box-line" />
+        <LoginIcon />
         <em>登录</em>
       </RouterLink>
     </div>

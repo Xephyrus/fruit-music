@@ -3,7 +3,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api, songDetailBatched, type Song } from '../api/client'
 import { withPicParam } from '../api/pic'
+import PlaylistGridSkeleton from '../components/PlaylistGridSkeleton.vue'
+import LoginIcon from '../components/icons/LoginIcon.vue'
 import SongList from '../components/SongList.vue'
+import SongListSkeleton from '../components/SongListSkeleton.vue'
 import { usePlayerStore } from '../stores/player'
 import { useUserStore } from '../stores/user'
 
@@ -151,18 +154,37 @@ watch(
       <div class="library-empty glass">
         <p>登录后可查看「喜欢的音乐」与收藏歌单</p>
         <RouterLink class="pill-btn primary" to="/account">
-          <i class="ri-login-box-line" />
+          <LoginIcon />
           去登录
         </RouterLink>
       </div>
     </template>
 
     <template v-else>
-      <p v-if="loading" class="status-line">正在同步歌单…</p>
-      <p v-else-if="error" class="status-line error">{{ error }}</p>
+      <p v-if="error && !loading" class="status-line error">{{ error }}</p>
       <p v-if="playError" class="status-line error">{{ playError }}</p>
 
-      <template v-if="!loading && !error">
+      <template v-if="loading">
+        <div class="section-head">
+          <h2>我喜欢的音乐</h2>
+          <span class="skel skel-chip" aria-hidden="true" />
+        </div>
+        <SongListSkeleton :rows="6" label="正在加载喜欢的音乐" />
+
+        <div class="section-head" style="margin-top: 1.35rem">
+          <h2>创建的歌单</h2>
+          <span class="skel skel-chip" aria-hidden="true" />
+        </div>
+        <PlaylistGridSkeleton :cards="6" label="正在加载创建的歌单" />
+
+        <div class="section-head" style="margin-top: 1.35rem">
+          <h2>收藏的歌单</h2>
+          <span class="skel skel-chip" aria-hidden="true" />
+        </div>
+        <PlaylistGridSkeleton :cards="6" label="正在加载收藏的歌单" />
+      </template>
+
+      <template v-else-if="!error">
         <div class="section-head">
           <h2>我喜欢的音乐</h2>
           <span>

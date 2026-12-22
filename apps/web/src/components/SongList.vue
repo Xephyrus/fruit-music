@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { artistName, coverOf, type Song } from '../api/client'
+import { usePlayerStore } from '../stores/player'
 
 const props = defineProps<{
   songs: Song[]
@@ -12,6 +13,7 @@ const emit = defineEmits<{
   play: [song: Song, list: Song[]]
   remove: [song: Song]
 }>()
+const player = usePlayerStore()
 
 function dur(s: Song) {
   const ms = s.dt || s.duration || 0
@@ -34,6 +36,10 @@ function cover(s: Song) {
   return coverOf(s, 100)
 }
 
+function isCurrent(s: Song) {
+  return player.current?.id === s.id
+}
+
 function onCoverError(e: Event) {
   const img = e.target as HTMLImageElement
   img.removeAttribute('src')
@@ -50,10 +56,19 @@ function onCoverError(e: Event) {
       v-for="(s, i) in songs"
       :key="s.id"
       class="song-row"
+      :class="{ 'is-current': isCurrent(s), 'is-playing': isCurrent(s) && player.playing }"
       type="button"
+      :aria-current="isCurrent(s) ? 'true' : undefined"
       @click="emit('play', s, songs)"
     >
-      <span class="idx">{{ i + 1 }}</span>
+      <span class="idx">
+        <i
+          v-if="isCurrent(s)"
+          :class="player.playing ? 'ri-volume-up-line' : 'ri-pause-line'"
+          :title="player.playing ? '播放中' : '播放器已选中'"
+        />
+        <template v-else>{{ i + 1 }}</template>
+      </span>
       <span class="cover-wrap">
         <img
           v-if="cover(s)"

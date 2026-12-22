@@ -131,6 +131,83 @@ export const api = {
     request('/user/playlist', { uid, limit, offset }),
   /** Liked song ids for a user. */
   likeList: (uid: string | number) => request('/likelist', { uid }),
+  /** Users the account follows. */
+  userFollows: (uid: string | number, limit = 30, offset = 0) =>
+    request('/user/follows', { uid, limit, offset }),
+  /** Users following the account (fans). */
+  userFolloweds: (uid: string | number, limit = 30, offset = 0) =>
+    request('/user/followeds', { uid, limit, offset }),
+  /** The account's own moments feed (cursor paginated by lasttime). */
+  userEvents: (uid: string | number, limit = 30, lasttime?: number) =>
+    request('/user/event', {
+      uid,
+      limit,
+      ...(lasttime !== undefined ? { lasttime } : {}),
+    }),
+}
+
+export type FollowUser = {
+  userId: number
+  nickname?: string
+  avatarUrl?: string
+  signature?: string
+  mutual?: boolean
+  followeds?: number
+  follows?: number
+  gender?: number
+  vipType?: number
+}
+
+export type EventPicture = {
+  originUrl?: string
+  pcSquareUrl?: string
+  pcRectangleUrl?: string
+  rectangleUrl?: string
+  squareUrl?: string
+  width?: number
+  height?: number
+}
+
+export type EventPlaylist = {
+  id: number
+  name?: string
+  coverImgUrl?: string
+  trackCount?: number
+  playCount?: number
+}
+
+export type EventSong = {
+  id: number
+  name?: string
+  artists?: { name?: string }[]
+  ar?: { name?: string }[]
+  album?: { name?: string; picUrl?: string; picId?: number | string; picId_str?: string }
+  al?: { name?: string; picUrl?: string; picId?: number | string; pic_str?: string }
+  duration?: number
+  dt?: number
+}
+
+export type UserEvent = {
+  id: number | string
+  eventTime?: number
+  showTime?: number
+  type?: number
+  typeDesc?: string
+  json?: string | Record<string, any>
+  info?: { likedCount?: number; commentCount?: number; shareCount?: number }
+  forwardCount?: number
+  pics?: EventPicture[]
+  user?: { userId?: number; nickname?: string; avatarUrl?: string }
+  actName?: string | null
+}
+
+export type UserEventPage = {
+  code?: number
+  msg?: string
+  message?: string
+  events?: UserEvent[]
+  more?: boolean
+  lasttime?: number
 }
 
 export type Song = {
