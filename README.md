@@ -210,6 +210,8 @@ curl -s http://127.0.0.1:3080/health
 
 安全组仍只需 `22 / 80 / 443`，不必为 Fruit Music 单独开放端口。
 
+生产 `.env.docker` 设置 `ENABLE_RANDOM_CN_IP=true`：经 Netlify 代理请求上游时，部分出口 IP 会拿到空的播放地址；开启后后端使用随机国内 IP 访问上游，避免前端误报“暂无可用音源”。
+
 ### 部署文件
 
 | 文件 | 作用 |
@@ -293,7 +295,7 @@ go run ./tools/portgen \
 | `HOST` / `PORT` | API 监听地址（默认 `127.0.0.1:3080`） |
 | `CORS_ALLOW_ORIGIN` | 前端源，逗号分隔 |
 | `ENABLE_GENERAL_UNBLOCK` | 是否启用通用解灰 |
-| `ENABLE_RANDOM_CN_IP` | 是否随机国内 IP |
+| `ENABLE_RANDOM_CN_IP` | 是否随机国内 IP；生产环境建议 `true`（Netlify 代理出口可能拿不到播放地址） |
 | `NETEASE_COOKIE` | 可选服务端 Cookie（一般本地登录即可） |
 
 前端默认走同源 `/ncm` 代理（开发由 Vite、生产由 Netlify `_redirects` 转发）；可选 `VITE_API_BASE` 显式覆盖为其他 API 基址。
