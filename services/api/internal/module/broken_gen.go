@@ -3,7 +3,7 @@
 package module
 
 // PortgenStats documents the last generation pass.
-// kept=407 skipped_manual=15 broken=14
+// kept=406 skipped_manual=16 broken=14
 // Broken stubs skipped (not registered):
 //  - album_songsaleboard (/album/songsaleboard): unresolved ${} in URIExpr
 //  - api (/api): empty or placeholder URI

@@ -18,5 +18,6 @@ func ManualDefs() []Def {
 		{Name: "register_anonimous", Route: "/register/anonimous", Handle: RegisterAnonimous},
 		{Name: "logout", Route: "/logout", Handle: Logout},
 		{Name: "song_detail", Route: "/song/detail", Handle: SongDetail},
+		{Name: "user_event", Route: "/user/event", Handle: UserEvent},
 	}
 }

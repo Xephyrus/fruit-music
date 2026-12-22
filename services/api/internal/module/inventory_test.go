@@ -10,8 +10,8 @@ func TestRouteInventory(t *testing.T) {
 	if len(gen) < 400 {
 		t.Fatalf("expected ~407 generated routes, got %d", len(gen))
 	}
-	if len(manual) != 15 {
-		t.Fatalf("expected 15 manual routes, got %d", len(manual))
+	if len(manual) != 16 {
+		t.Fatalf("expected 16 manual routes, got %d", len(manual))
 	}
 	if len(all) != len(gen)+len(manual) {
 		t.Fatalf("All()=%d want gen+manual=%d (no overlap)", len(all), len(gen)+len(manual))

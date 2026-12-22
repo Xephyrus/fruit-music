@@ -4220,19 +4220,6 @@ func GeneratedDefs() []Def {
 			},
 		},
 		{
-			Name: "user_event",
-			Route: "/user/event",
-			Crypto: "",
-			URIBuild: func(q query.Q) string { return fmt.Sprintf("/api/event/get/%s", q.String("uid")) },
-			DataBuild: func(q query.Q) map[string]any {
-				return map[string]any{
-					"getcounts": true,
-					"total": false,
-					"fromRN": "true",
-				}
-			},
-		},
-		{
 			Name: "user_follow_mixed",
 			Route: "/user/follow/mixed",
 			Crypto: "",

@@ -27,6 +27,7 @@ var manualRoutes = map[string]bool{
 	"/register/anonimous":  true,
 	"/logout":              true,
 	"/song/detail":         true,
+	"/user/event":          true,
 }
 
 func generateAll(outDir string, modules []*parsedModule) error {

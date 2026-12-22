@@ -3,6 +3,7 @@ package module
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	ncrypto "fruit-music/services/api/internal/crypto"
@@ -70,6 +71,123 @@ func SongDetail(q query.Q, cli *netease.Client) (*netease.Result, error) {
 	b, _ := json.Marshal(c)
 	data := map[string]any{"c": string(b)}
 	return cli.RequestMap("/api/v3/song/detail", data, "", q, false)
+}
+
+// UserEvent forwards the pagination cursor the frontend needs. The generated
+// spec only sent getcounts/total/fromRN, so every request returned the same
+// first page regardless of lasttime/limit.
+func UserEvent(q query.Q, cli *netease.Client) (*netease.Result, error) {
+	uid := strings.TrimSpace(q.String("uid"))
+	if uid == "" {
+		return &netease.Result{
+			Status: 400,
+			Body:   map[string]any{"code": 400, "msg": "uid required"},
+		}, fmt.Errorf("uid required")
+	}
+	limit := q.Int("limit", 30)
+	if limit < 1 {
+		limit = 30
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	data := map[string]any{
+		"getcounts": true,
+		"limit":     limit,
+		"total":     false,
+		"fromRN":    "true",
+	}
+	// Omitting `time` is required for the first page; sending -1 yields an
+	// empty page from upstream. Subsequent pages use the returned cursor.
+	if lasttime := strings.TrimSpace(q.String("lasttime")); lasttime != "" {
+		data["time"] = q.Int("lasttime", -1)
+	}
+	res, err := cli.RequestMap("/api/event/get/"+url.PathEscape(uid), data, "", q, false)
+	if res != nil && res.Body != nil {
+		if events, ok := res.Body["events"].([]any); ok {
+			compact := make([]map[string]any, 0, len(events))
+			for _, raw := range events {
+				if event, ok := raw.(map[string]any); ok {
+					compact = append(compact, compactUserEvent(event))
+				}
+			}
+			res.Body["events"] = compact
+		}
+	}
+	return res, err
+}
+
+func pickEventFields(src map[string]any, keys ...string) map[string]any {
+	out := make(map[string]any, len(keys))
+	for _, key := range keys {
+		if value, ok := src[key]; ok && value != nil {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+func compactEventSong(song map[string]any) map[string]any {
+	out := pickEventFields(song, "id", "name", "duration", "dt", "fee")
+	if artists, ok := song["artists"].([]any); ok {
+		slim := make([]map[string]any, 0, len(artists))
+		for _, raw := range artists {
+			if artist, ok := raw.(map[string]any); ok {
+				if name, exists := artist["name"]; exists {
+					slim = append(slim, map[string]any{"name": name})
+				}
+			}
+		}
+		out["artists"] = slim
+	}
+	if album, ok := song["album"].(map[string]any); ok {
+		out["album"] = pickEventFields(album, "name", "picUrl", "picId", "picId_str")
+	}
+	return out
+}
+
+func compactUserEvent(event map[string]any) map[string]any {
+	out := pickEventFields(event, "id", "eventTime", "showTime", "type", "typeDesc", "actName", "forwardCount")
+	if info, ok := event["info"].(map[string]any); ok {
+		out["info"] = pickEventFields(info, "likedCount", "commentCount", "shareCount")
+	}
+	if user, ok := event["user"].(map[string]any); ok {
+		out["user"] = pickEventFields(user, "userId", "nickname", "avatarUrl")
+	}
+	if rawPics, ok := event["pics"].([]any); ok {
+		pics := make([]map[string]any, 0, len(rawPics))
+		for _, raw := range rawPics {
+			if pic, ok := raw.(map[string]any); ok {
+				pics = append(pics, pickEventFields(
+					pic, "originUrl", "pcSquareUrl", "pcRectangleUrl", "rectangleUrl", "squareUrl", "width", "height",
+				))
+			}
+		}
+		out["pics"] = pics
+	}
+	switch raw := event["json"].(type) {
+	case string:
+		var payload map[string]any
+		if json.Unmarshal([]byte(raw), &payload) != nil {
+			out["json"] = raw
+			break
+		}
+		out["json"] = compactEventPayload(payload)
+	case map[string]any:
+		out["json"] = compactEventPayload(raw)
+	}
+	return out
+}
+
+func compactEventPayload(payload map[string]any) map[string]any {
+	out := pickEventFields(payload, "msg", "title")
+	if song, ok := payload["song"].(map[string]any); ok {
+		out["song"] = compactEventSong(song)
+	}
+	if playlist, ok := payload["playlist"].(map[string]any); ok {
+		out["playlist"] = pickEventFields(playlist, "id", "name", "coverImgUrl", "trackCount", "playCount")
+	}
+	return out
 }
 
 func LoginQRKey(q query.Q, cli *netease.Client) (*netease.Result, error) {
