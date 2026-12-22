@@ -208,8 +208,8 @@ export const useUserStore = defineStore('user', () => {
 
   async function sendCaptcha(phone: string, countrycode = '86') {
     const trimmed = phone.trim()
-    if (!/^1\d{10}$/.test(trimmed)) {
-      throw new Error('请输入有效的手机号')
+    if (!/^1[3-9]\d{9}$/.test(trimmed)) {
+      throw new Error('请输入有效的大陆手机号')
     }
     const res = await api.captchaSent(trimmed, Number(countrycode) || 86)
     const code = Number(res?.code ?? res?.data?.code ?? NaN)
@@ -222,11 +222,11 @@ export const useUserStore = defineStore('user', () => {
   async function loginWithCaptcha(phone: string, captcha: string, countrycode = '86') {
     const trimmedPhone = phone.trim()
     const trimmedCaptcha = captcha.trim()
-    if (!/^1\d{10}$/.test(trimmedPhone)) {
-      throw new Error('请输入有效的手机号')
+    if (!/^1[3-9]\d{9}$/.test(trimmedPhone)) {
+      throw new Error('请输入有效的大陆手机号')
     }
-    if (!trimmedCaptcha) {
-      throw new Error('请输入验证码')
+    if (!/^\d{4,8}$/.test(trimmedCaptcha)) {
+      throw new Error('请输入 4–8 位数字验证码')
     }
     const res = await api.loginCellphone({
       phone: trimmedPhone,

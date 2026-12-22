@@ -11,7 +11,7 @@
 ![pnpm](https://img.shields.io/badge/pnpm-12.30.1-F69220?logo=pnpm&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-API-2496ED?logo=docker&logoColor=white)
 
-网易云音乐 API（Go 移植自 [api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)）与 Vue 3 Web 客户端：推荐歌单、搜索、收藏、手机验证码登录、底栏播放器与歌词面板，桌面 / 平板 / 手机响应式布局。
+网易云音乐风格的本地听歌台：Go API + Vue 3 Web 客户端，支持推荐歌单、搜索、收藏、手机验证码登录、底栏播放器与歌词面板，桌面 / 平板 / 手机响应式布局。
 
 ## 在线服务
 
@@ -91,6 +91,8 @@ pnpm dev:web    # Vite   → http://127.0.0.1:5173
 
 浏览器打开 `http://127.0.0.1:5173`。开发态经 Vite 同源代理 `/ncm` → API `3080`（登录 `Set-Cookie` 挂在前端源上，避免跨源丢 Cookie）。生产或直连可用环境变量 `VITE_API_BASE` 覆盖。
 
+Windows 上仓库根 `.npmrc` 指定 `script-shell=powershell.exe`，前端脚本经 `node` 直接启动 Vite，避免 Ctrl+C 时出现 cmd 中文批处理提示乱码。
+
 ### API 开发说明
 
 `pnpm dev:api` 会编译到 `services/api/bin/server`（Windows 下为 `server.exe`）再启动，并默认监听 `127.0.0.1`，避免频繁使用临时 `go run` 路径触发防火墙提示。首次运行仍可能需要在系统防火墙中允许该二进制。
@@ -113,7 +115,7 @@ curl -s "http://127.0.0.1:3080/song/url/v1?id=347230&level=exhigh"
 | `pnpm --filter @fruit-music/api build` | 仅构建 API 二进制（`-ldflags=-s -w`） |
 | `pnpm dev:web` | 仅启动 Vite 前端 |
 | `pnpm build:web` | 构建前端生产包 |
-| `pnpm gen:modules` | 重新生成 API 路由规格（需本地有 api-enhanced module） |
+| `pnpm gen:modules` | 重新生成 API 路由规格（需本地上游 module 源） |
 | `docker compose up -d --build` | 构建并启动 API 容器 |
 | `make test` | API crypto 相关单测（本地快捷） |
 | `cd services/api && go test ./...` | 与 CI 一致的全量 API 测试 |
@@ -122,7 +124,7 @@ curl -s "http://127.0.0.1:3080/song/url/v1?id=347230&level=exhigh"
 
 **API**
 
-- 约 400+ 路由，对齐 api-enhanced；登录 / 搜索 / 播放 URL / 歌词 / 歌单 / 用户资料等为手工实现
+- 约 400+ 路由；登录 / 搜索 / 播放 URL / 歌词 / 歌单 / 用户资料等为手工实现
 - weapi / eapi / xeapi、匿名 token、可选解灰
 - 按路由内存缓存（如歌词 1 天、歌单详情 30 分钟、播放 URL 10 分钟且按 Cookie 区分；登录 / 验证码等不缓存）
 - `GET /health`、`GET /healthz` 健康检查（Docker / 编排探测）
@@ -131,12 +133,14 @@ curl -s "http://127.0.0.1:3080/song/url/v1?id=347230&level=exhigh"
 **Web**
 
 - 首页推荐、搜索、歌单详情与播放
-- 账户页 `/account`：手机号 + 短信验证码登录、个人资料；`/login` 重定向至此
+- 账户页 `/account`：手机号 + 短信验证码登录（前端校验大陆 11 位号与 4–8 位数字验证码）、个人资料；`/login` 重定向至此
 - 收藏 `/library`：我创建 / 收藏的歌单（需登录）
 - 最近播放、底栏播放器、歌词面板（含关闭过渡）
+- 未登录且无法获取音源时提示登录（不再静默跳下一首）；播放栏提供「去登录」入口
 - 播放模式（列表循环 / 单曲循环 / 随机）、音量与进度
 - 本地搜索记录、播放历史与会话恢复（刷新后恢复曲目，不自动播放）
 - 响应式壳层：宽屏侧栏 + 窄屏顶栏导航
+- 媒体 URL 强制 HTTPS，避免生产环境混合内容拦截
 
 主要路由：
 
@@ -154,11 +158,13 @@ curl -s "http://127.0.0.1:3080/song/url/v1?id=347230&level=exhigh"
 ```text
 apps/web              Vue 3 + Vite + Pinia + Vue Router
 services/api          Go API（stdlib HTTP，表驱动生成 + 手工覆盖）
-tools/portgen         从 api-enhanced 的 JS module 生成 Go 路由规格
+tools/portgen         从上游 JS module 生成 Go 路由规格
 scripts/dev-api.mjs   固定输出路径编译并启动 API（减少防火墙重复弹窗）
 scripts/build-api.mjs 生产/CI 用 API 二进制构建
+deploy/aliyun         阿里云 ECS 部署 Compose / 环境模板 / 网关片段
 docs/screenshots      响应式适配演示截图
 .github/workflows     GitHub Actions CI
+.npmrc                Windows 下用 PowerShell 跑脚本，避免 cmd 批处理乱码提示
 ```
 
 前端细节见 [apps/web/README.md](apps/web/README.md)。
@@ -178,16 +184,9 @@ curl -s http://127.0.0.1:3080/health
 
 ## 阿里云生产部署
 
-当前生产环境与 `silky-erp`、`nexus-forum` 共用同一台 2C2G 阿里云 ECS。**不在 ECS 上构建镜像**，也不新增宿主机端口：
+生产 API 跑在阿里云 ECS 的 Docker 中：**不在 ECS 上构建镜像**，也不新增宿主机端口。容器接入已有 HTTPS 网关所在的 Docker 网络，仅通过路径前缀 `/fruit-music/*` 对外提供服务；API 只在容器网络内监听 `3080`。
 
-| 服务 | 宿主机端口 | 生产入口 / 说明 |
-| --- | --- | --- |
-| `silky-erp` | `80/tcp` | 原有服务，不改动 |
-| `nexus-forum` | `443/tcp`、`127.0.0.1:8081` | 原有服务；Caddy 的 `:443` 同时作为共享 HTTPS 网关 |
-| `fruit-music` | **无新增宿主机端口** | 仅接入 `nexus-forum_default` 容器网络；服务名 `fruit-music-api` 唯一，内部端口 `3080` |
-| 共享 Caddy | 复用 `:443` | 只新增 `/fruit-music/*` 前缀路由到 `fruit-music-api:3080`，其余请求仍走 Nexus |
-
-因此无需修改阿里云安全组（仍只需 `22 / 80 / 443`），也不会占用或重启 `silky-erp` 的 80、`nexus-forum` 的 443 或回环 8081。
+安全组仍只需 `22 / 80 / 443`，不必为 Fruit Music 单独开放端口。
 
 ### 部署文件
 
@@ -196,7 +195,7 @@ curl -s http://127.0.0.1:3080/health
 | [`deploy/aliyun/docker-compose.yml`](deploy/aliyun/docker-compose.yml) | 独立 Compose 项目 `fruit-music`；无 `ports`，192MB 内存上限，容器名 / 服务名 `fruit-music-api` |
 | [`deploy/aliyun/env.docker.example`](deploy/aliyun/env.docker.example) | ECS 的 `.env.docker` 模板（`HOST=0.0.0.0`、`PORT=3080`、CORS 限定 Netlify 源） |
 | [`deploy/aliyun/up.sh`](deploy/aliyun/up.sh) | 在 ECS 用已加载镜像启动 / 更新，等待健康检查并探测公网网关 |
-| [`deploy/aliyun/Caddyfile.fruit-music.snippet`](deploy/aliyun/Caddyfile.fruit-music.snippet) | 共享 Caddy 的 `/fruit-music/*` 路由片段 |
+| [`deploy/aliyun/Caddyfile.fruit-music.snippet`](deploy/aliyun/Caddyfile.fruit-music.snippet) | HTTPS 网关的 `/fruit-music/*` 路由片段 |
 
 ### 发布 / 更新后端
 
@@ -220,16 +219,9 @@ sudo bash deploy/aliyun/up.sh
 
 只更新环境变量或脚本后，使用 `--force-recreate fruit-music-api` 让容器重新读取 `.env.docker`。镜像打标签后可直接重建回滚。
 
-### 共享 Caddy 网关（一次性配置，已生效）
+### HTTPS 网关（一次性配置）
 
-ECS 上的 `/opt/nexus-forum/deploy/caddy/Caddyfile` 在 `https://120.79.224.130` 站点块内加入了 [`Caddyfile.fruit-music.snippet`](deploy/aliyun/Caddyfile.fruit-music.snippet) 的 `handle_path /fruit-music/*`；安装前已备份为 `Caddyfile.before-fruit-music-20261222`。修改配置必须先校验，再热重载（不重启 Caddy 容器）：
-
-```bash
-docker exec nexus-forum-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-docker exec nexus-forum-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-```
-
-若以后重装 / 重建 Nexus Forum 覆盖了该 Caddyfile，请重新加入此片段并热重载；不要为 Fruit Music 单独占用 80 或 443。
+将 [`Caddyfile.fruit-music.snippet`](deploy/aliyun/Caddyfile.fruit-music.snippet) 中的 `handle_path /fruit-music/*` 并入 ECS 上现有 Caddy 站点配置，使 `/fruit-music/*` 反代到 `fruit-music-api:3080`。修改后先 `caddy validate`，再 `caddy reload`（热重载，勿单独占用 80/443）。
 
 ### 验证
 
@@ -237,13 +229,11 @@ docker exec nexus-forum-caddy-1 caddy reload --config /etc/caddy/Caddyfile --ada
 curl -fsS https://120.79.224.130/fruit-music/health
 curl -fsS "https://120.79.224.130/fruit-music/search?keywords=Beyond&limit=1&type=1"
 curl -fsS https://fruit-music.netlify.app/ncm/health
-curl -fsS http://120.79.224.130/api/v1/health   # silky-erp 仍在 80
-curl -fsS https://120.79.224.130/api/v1/health  # nexus-forum 仍在 443
 ```
 
 ### 前端发布
 
-Netlify 站点 `fruit-music` 已连接 GitHub 仓库 `master`，推送到 `master` 会自动构建并部署。生产构建默认请求同源 `/ncm`，由 [`apps/web/public/_redirects`](apps/web/public/_redirects) 代理到 `https://120.79.224.130/fruit-music/:splat`，同时提供 Vue Router 的 SPA 回退。生产环境不需要 `VITE_API_BASE`；仍可在构建时用它显式覆盖（例如直连源站）。
+Netlify 站点已连接本仓库 `master`，推送后自动构建部署。生产默认请求同源 `/ncm`，由 [`apps/web/public/_redirects`](apps/web/public/_redirects) 代理到 `https://120.79.224.130/fruit-music/:splat`，并提供 Vue Router SPA 回退。生产一般不需要 `VITE_API_BASE`；构建时仍可用它覆盖 API 基址。
 
 ## CI
 
@@ -256,11 +246,11 @@ GitHub Actions：[`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 ## 重新生成接口
 
-从仓库根目录执行（将 `-src` 指向本机 api-enhanced 的 `module` 目录）：
+从仓库根目录执行（将 `-src` 指向本机上游 `module` 目录）：
 
 ```bash
 go run ./tools/portgen \
-  -src /path/to/api-enhanced/module \
+  -src /path/to/upstream/module \
   -out ./services/api/internal/module
 ```
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { usePlayerStore } from '../stores/player'
 
 const player = usePlayerStore()
@@ -19,6 +20,8 @@ const {
   lyricsOpen,
   playModeMeta,
 } = storeToRefs(player)
+
+const needsLogin = computed(() => lastError.value.includes('登录'))
 
 const volumeOpen = ref(false)
 let leaveTimer = 0
@@ -105,7 +108,11 @@ onBeforeUnmount(() => {
       </button>
       <div class="meta">
         <strong>{{ title }}</strong>
-        <small>{{ lastError || artist || '选择一首歌开始' }}</small>
+        <small v-if="needsLogin" class="player-login-hint">
+          {{ lastError }}
+          <RouterLink to="/account">去登录</RouterLink>
+        </small>
+        <small v-else>{{ lastError || artist || '选择一首歌开始' }}</small>
       </div>
     </div>
 

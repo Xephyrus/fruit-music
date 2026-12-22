@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { api, artistName, coverOf, type Song } from '../api/client'
 import { toHttpsUrl } from '../api/pic'
 import { useHistoryStore, type PlayerSession } from './history'
+import { useUserStore } from './user'
 import { loadJSON, saveJSON } from '../utils/storage'
 import {
   activeLyricIndex,
@@ -10,6 +11,8 @@ import {
   parseLrc,
   type LyricLine,
 } from '../utils/lrc'
+
+const LOGIN_REQUIRED_MSG = '登录后才能播放该歌曲'
 
 const DEFAULT_VOLUME = 0.8
 
@@ -29,6 +32,7 @@ function normalizePlayMode(v: unknown): PlayMode {
 
 export const usePlayerStore = defineStore('player', () => {
   const history = useHistoryStore()
+  const user = useUserStore()
   const savedSession = history.session
 
   const queue = ref<Song[]>([])
@@ -314,6 +318,13 @@ export const usePlayerStore = defineStore('player', () => {
     const res = await api.songUrl(song.id)
     const url = toHttpsUrl(res?.data?.[0]?.url as string | undefined)
     if (!url) {
+      // Guest sessions often get empty URLs for VIP / restricted tracks —
+      // stop and ask for login instead of silently skipping the queue.
+      if (!user.isLoggedIn) {
+        playing.value = false
+        lastError.value = LOGIN_REQUIRED_MSG
+        throw new Error(LOGIN_REQUIRED_MSG)
+      }
       return playAt(index.value + 1, attempted + 1, { ...opts, resume: false })
     }
     lastError.value = ''

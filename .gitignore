@@ -9,9 +9,17 @@ services/api/bin/
 *.exe
 *.test
 
-# env
+# env / secrets
 .env
+.env.*
+!.env.example
+!.env*.example
 .env.local
+.env.docker
+*.pem
+*.key
+credentials*.json
+secrets*.json
 
 # IDE / OS
 .idea/

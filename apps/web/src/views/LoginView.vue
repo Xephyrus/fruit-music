@@ -2,11 +2,16 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useUserStore } from '../stores/user'
 
+const PHONE_RE = /^1[3-9]\d{9}$/
+const CAPTCHA_RE = /^\d{4,8}$/
+
 const user = useUserStore()
 const phone = ref('')
 const captcha = ref('')
 const error = ref('')
 const info = ref('')
+const phoneTouched = ref(false)
+const captchaTouched = ref(false)
 const sending = ref(false)
 const loggingIn = ref(false)
 const cooldown = ref(0)
@@ -32,6 +37,49 @@ const extraBits = computed(() => {
   return bits
 })
 
+const phoneValid = computed(() => PHONE_RE.test(phone.value))
+const captchaValid = computed(() => CAPTCHA_RE.test(captcha.value))
+
+const phoneError = computed(() => {
+  if (!phoneTouched.value) return ''
+  if (!phone.value) return '请输入手机号'
+  if (!/^\d+$/.test(phone.value)) return '手机号仅支持数字'
+  if (phone.value.length < 11) return '请输入 11 位手机号'
+  if (!phoneValid.value) return '请输入有效的大陆手机号'
+  return ''
+})
+
+const captchaError = computed(() => {
+  if (!captchaTouched.value) return ''
+  if (!captcha.value) return '请输入验证码'
+  if (!/^\d+$/.test(captcha.value)) return '验证码仅支持数字'
+  if (!captchaValid.value) return '请输入 4–8 位数字验证码'
+  return ''
+})
+
+const canSendCaptcha = computed(
+  () => phoneValid.value && !sending.value && cooldown.value <= 0,
+)
+const canSubmit = computed(
+  () => phoneValid.value && captchaValid.value && !loggingIn.value,
+)
+
+function digitsOnly(value: string, maxLen: number) {
+  return value.replace(/\D/g, '').slice(0, maxLen)
+}
+
+function onPhoneInput(e: Event) {
+  const el = e.target as HTMLInputElement
+  phone.value = digitsOnly(el.value, 11)
+  if (el.value !== phone.value) el.value = phone.value
+}
+
+function onCaptchaInput(e: Event) {
+  const el = e.target as HTMLInputElement
+  captcha.value = digitsOnly(el.value, 8)
+  if (el.value !== captcha.value) el.value = captcha.value
+}
+
 function clearCooldown() {
   if (cooldownTimer) {
     clearInterval(cooldownTimer)
@@ -52,6 +100,11 @@ function startCooldown(seconds = 60) {
 async function onSendCaptcha() {
   error.value = ''
   info.value = ''
+  phoneTouched.value = true
+  if (!phoneValid.value) {
+    error.value = phoneError.value || '请输入有效的大陆手机号'
+    return
+  }
   if (sending.value || cooldown.value > 0) return
   sending.value = true
   try {
@@ -68,12 +121,20 @@ async function onSendCaptcha() {
 async function onLogin() {
   error.value = ''
   info.value = ''
+  phoneTouched.value = true
+  captchaTouched.value = true
+  if (!phoneValid.value || !captchaValid.value) {
+    error.value =
+      phoneError.value || captchaError.value || '请检查手机号与验证码格式'
+    return
+  }
   if (loggingIn.value) return
   loggingIn.value = true
   try {
     await user.loginWithCaptcha(phone.value, captcha.value)
     info.value = ''
     captcha.value = ''
+    captchaTouched.value = false
   } catch (e: any) {
     error.value = e?.message || '登录失败'
   } finally {
@@ -143,44 +204,60 @@ onUnmounted(() => {
       <template v-else>
         <h1>Fruit Music</h1>
         <p class="login-hint">使用手机号验证码登录网易云账号</p>
-        <form class="login-form" @submit.prevent="onLogin">
-          <label class="login-field" for="login-phone">
-            <span>手机号</span>
+        <form class="login-form" novalidate @submit.prevent="onLogin">
+          <div class="login-field" :class="{ 'is-invalid': phoneError }">
+            <label for="login-phone">手机号</label>
             <input
               id="login-phone"
               name="phone"
-              v-model="phone"
+              :value="phone"
               type="tel"
               inputmode="numeric"
+              pattern="[0-9]*"
               maxlength="11"
               autocomplete="tel"
               placeholder="11 位手机号"
+              :aria-invalid="phoneError ? 'true' : 'false'"
+              aria-describedby="login-phone-error"
+              @input="onPhoneInput"
+              @blur="phoneTouched = true"
             />
-          </label>
-          <div class="login-field">
+            <p v-if="phoneError" id="login-phone-error" class="login-field-error">
+              {{ phoneError }}
+            </p>
+          </div>
+          <div class="login-field" :class="{ 'is-invalid': captchaError }">
             <label for="login-captcha">验证码</label>
             <div class="login-captcha-row">
               <input
                 id="login-captcha"
                 name="captcha"
-                v-model="captcha"
+                :value="captcha"
                 type="text"
                 inputmode="numeric"
+                pattern="[0-9]*"
                 maxlength="8"
                 autocomplete="one-time-code"
                 placeholder="短信验证码"
+                :aria-invalid="captchaError ? 'true' : 'false'"
+                aria-describedby="login-captcha-error"
+                @input="onCaptchaInput"
+                @blur="captchaTouched = true"
               />
               <button
                 class="pill-btn"
                 type="button"
-                :disabled="sending || cooldown > 0"
+                :disabled="!canSendCaptcha"
                 @click="onSendCaptcha"
               >
                 {{ cooldown > 0 ? `${cooldown}s` : sending ? '发送中…' : '获取验证码' }}
               </button>
             </div>
+            <p v-if="captchaError" id="login-captcha-error" class="login-field-error">
+              {{ captchaError }}
+            </p>
           </div>
-          <button class="pill-btn primary login-submit" type="submit" :disabled="loggingIn">
+          <button class="pill-btn primary login-submit" type="submit" :disabled="!canSubmit">
             <i class="ri-login-box-line" />
             {{ loggingIn ? '登录中…' : '登录' }}
           </button>
