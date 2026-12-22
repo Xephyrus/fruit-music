@@ -22,9 +22,15 @@ func MatchSong(q query.Q, cli *netease.Client) (*netease.Result, error) {
 		return &netease.Result{Status: 400, Body: map[string]any{"code": 400, "msg": "id required"}}, fmt.Errorf("id required")
 	}
 
+	level := q.String("level", "exhigh")
+	encodeType := "mp3"
+	switch level {
+	case "lossless", "hires", "jymaster":
+		encodeType = "flac"
+	}
 	// First try official URL
 	official, _ := cli.RequestMap("/api/song/enhance/player/url/v1", map[string]any{
-		"ids": fmt.Sprintf("[%s]", id), "level": q.String("level", "exhigh"), "encodeType": "flac",
+		"ids": fmt.Sprintf("[%s]", id), "level": level, "encodeType": encodeType,
 	}, "xeapi", q, false)
 
 	needUnblock := true

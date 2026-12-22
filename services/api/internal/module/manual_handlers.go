@@ -184,12 +184,23 @@ func SongURLV1(q query.Q, cli *netease.Client) (*netease.Result, error) {
 	if q.String("unblock") == "true" || q.Bool("unblock", false) {
 		return unblock.MatchSong(q, cli)
 	}
+	level := q.String("level", "exhigh")
+	// Guests / non-VIP: mp3 + exhigh works; flac encodeType often yields empty url.
+	encodeType := q.String("encodeType", "")
+	if encodeType == "" {
+		switch level {
+		case "lossless", "hires", "jymaster":
+			encodeType = "flac"
+		default:
+			encodeType = "mp3"
+		}
+	}
 	data := map[string]any{
 		"ids":        fmt.Sprintf("[%s]", q.String("id")),
-		"level":      q.String("level", "exhigh"),
-		"encodeType": "flac",
+		"level":      level,
+		"encodeType": encodeType,
 	}
-	if q.String("level") == "sky" {
+	if level == "sky" {
 		data["immerseType"] = q.String("immerseType", "c51")
 	}
 	res, err := cli.RequestMap("/api/song/enhance/player/url/v1", data, "xeapi", q, false)

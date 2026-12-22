@@ -350,10 +350,32 @@ func (s *Server) cacheMiddleware(next http.Handler) http.Handler {
 		cw := &captureWriter{ResponseWriter: w, buf: buf, code: 200}
 		cw.Header().Set("X-Cache", "MISS")
 		next.ServeHTTP(cw, r)
-		if cw.code == 200 && buf.Len() > 0 {
+		if cw.code == 200 && buf.Len() > 0 && shouldCacheBody(r.URL.Path, buf.Bytes()) {
 			s.cache.Set(key, buf.Bytes(), policy.ttl)
 		}
 	})
+}
+
+// shouldCacheBody skips caching play-URL payloads with no usable url,
+// so a transient empty guest response cannot stick for the TTL window.
+func shouldCacheBody(path string, body []byte) bool {
+	if path != "/song/url" && path != "/song/url/v1" {
+		return true
+	}
+	var payload struct {
+		Data []struct {
+			URL *string `json:"url"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return true
+	}
+	for _, item := range payload.Data {
+		if item.URL != nil && strings.TrimSpace(*item.URL) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 type captureWriter struct {
