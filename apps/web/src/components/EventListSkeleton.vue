@@ -10,12 +10,12 @@ withDefaults(
 
 <template>
   <div class="event-list" aria-busy="true" :aria-label="label">
-    <div v-for="n in rows" :key="n" class="event-card event-skel" aria-hidden="true">
+    <div v-for="n in rows" :key="n" class="event-card is-skel" aria-hidden="true">
       <div class="event-head">
-        <span class="skel event-skel-avatar" />
-        <div class="event-skel-author">
-          <span class="skel" />
-          <span class="skel" />
+        <span class="skel event-avatar" />
+        <div class="event-author">
+          <span class="skel skel-line" />
+          <span class="skel skel-line short" />
         </div>
       </div>
       <span class="skel event-skel-line wide" />

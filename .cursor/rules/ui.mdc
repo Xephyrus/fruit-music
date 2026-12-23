@@ -27,5 +27,6 @@ alwaysApply: false
 
 ## 异步列表加载
 - 勿只用「加载中…」文案；用骨架屏占位保持版式
-- 曲目列表：`SongListSkeleton`；歌单网格：`PlaylistGridSkeleton`；歌词：`LyricLinesSkeleton`；用户列表：`UserListSkeleton`；动态列表：`EventListSkeleton`
+- 曲目列表：`SongListSkeleton`；歌单网格：`PlaylistGridSkeleton`；歌词：`LyricLinesSkeleton`；用户列表：`UserListSkeleton`
+- 骨架 DOM 复用真实列表的布局类（如 `song-row` / `playlist-grid`），只加 `is-skel` 画 shimmer；勿另写一套不跟断点的 grid；动态列表：`EventListSkeleton`
 - 关注 / 粉丝 / 动态初始加载至少保持骨架 320ms（`utils/min-delay.ts`），避免快接口导致一闪而过

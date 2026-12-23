@@ -798,27 +798,27 @@ img { display: block; max-width: 100%; }
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: var(--glass-soft);
 }
-.user-table .skel-row {
+.user-row.is-skel {
   pointer-events: none;
   cursor: default;
 }
-.user-table .skel-avatar {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 50%;
+.user-row.is-skel:hover {
+  background: transparent;
 }
-.user-table .skel-meta {
-  display: flex;
-  flex-direction: column;
+.user-row.is-skel .user-avatar {
+  border: none;
+  display: block;
+}
+.user-row.is-skel .user-meta {
   gap: 0.35rem;
-  min-width: 0;
 }
-.user-table .skel-meta .skel-line {
+.user-row.is-skel .skel-line {
   width: min(14rem, 70%);
   height: 0.7rem;
 }
-.user-table .skel-meta .skel-line.short {
+.user-row.is-skel .skel-line.short {
   width: min(10rem, 48%);
+  height: 0.55rem;
 }
 .follow-more {
   display: flex;
@@ -1044,25 +1044,23 @@ img { display: block; max-width: 100%; }
   color: var(--muted);
   font-size: 0.8rem;
 }
-.event-skel { pointer-events: none; }
-.event-skel-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  flex: 0 0 auto;
+.event-card.is-skel {
+  pointer-events: none;
 }
-.event-skel-author {
-  display: flex;
-  flex-direction: column;
+.event-card.is-skel .event-avatar {
+  border: none;
+  display: block;
+}
+.event-card.is-skel .event-author {
   gap: 0.3rem;
   flex: 1;
 }
-.event-skel-author .skel:first-child {
+.event-card.is-skel .event-author .skel-line {
   width: 7rem;
   max-width: 70%;
   height: 0.72rem;
 }
-.event-skel-author .skel:last-child {
+.event-card.is-skel .event-author .skel-line.short {
   width: 4.5rem;
   height: 0.58rem;
 }
@@ -1161,46 +1159,39 @@ img { display: block; max-width: 100%; }
   height: 0.85rem;
   border-radius: 8px;
 }
-.playlist-skel-rows {
+/* Skeleton rows reuse host layout (.song-row / .playlist-card / …); only paint bars. */
+.song-row.is-skel {
   pointer-events: none;
-}
-.playlist-skel-rows .skel-row {
-  display: grid;
-  grid-template-columns: 1.8rem 2.6rem minmax(0, 1fr) 3rem;
-  gap: 0.65rem;
-  align-items: center;
-  padding: 0.55rem 0.35rem;
-  max-width: 920px;
   cursor: default;
 }
-.playlist-skel-rows .skel-idx {
+.song-row.is-skel:hover {
+  background: transparent;
+}
+.song-row.is-skel .skel-idx {
   width: 1.1rem;
   height: 0.7rem;
-  justify-self: center;
+  margin: 0 auto;
 }
-.playlist-skel-rows .skel-thumb {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 10px;
+.song-row.is-skel .cover.skel {
+  border: none;
+  display: block;
 }
-.playlist-skel-rows .skel-meta {
-  display: flex;
-  flex-direction: column;
+.song-row.is-skel .title {
   gap: 0.35rem;
-  min-width: 0;
 }
-.playlist-skel-rows .skel-meta .skel-line {
+.song-row.is-skel .skel-line {
   width: 70%;
   height: 0.7rem;
 }
-.playlist-skel-rows .skel-meta .skel-line.short {
+.song-row.is-skel .skel-line.short {
   width: 42%;
   height: 0.55rem;
 }
-.playlist-skel-rows .skel-dur {
+.song-row.is-skel .skel-dur {
   width: 2.4rem;
   height: 0.65rem;
-  justify-self: end;
+  margin-left: auto;
+  display: block;
 }
 .spin {
   display: inline-block;
@@ -1222,29 +1213,32 @@ img { display: block; max-width: 100%; }
   min-height: inherit;
   border-radius: inherit;
 }
-.home-skel-grid {
+.playlist-card.is-skel {
   pointer-events: none;
-}
-.home-skel-grid .skel-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
   cursor: default;
+  background: transparent;
+  border-color: transparent;
 }
-.home-skel-grid .skel-card:hover {
+.playlist-card.is-skel:hover {
   transform: none;
+  background: transparent;
+  border-color: transparent;
 }
-.home-skel-grid .skel-card-cover {
+.playlist-card.is-skel .skel-card-cover {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: var(--radius-md);
+  border-radius: 0;
 }
-.home-skel-grid .skel-card-title {
+.playlist-card.is-skel h3,
+.playlist-card.is-skel small {
+  display: block;
+}
+.playlist-card.is-skel .skel-card-title {
   width: 72%;
   height: 0.75rem;
   border-radius: 8px;
 }
-.home-skel-grid .skel-card-sub {
+.playlist-card.is-skel .skel-card-sub {
   width: 48%;
   height: 0.55rem;
   border-radius: 8px;
@@ -1252,16 +1246,20 @@ img { display: block; max-width: 100%; }
 }
 
 .lyric-skel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.05rem;
-  padding: 18vh 1.25rem 22vh;
   pointer-events: none;
 }
+.lyric-line.is-skel {
+  pointer-events: none;
+  color: transparent;
+}
+.lyric-line.is-skel:hover {
+  color: transparent;
+}
 .lyric-skel-line {
-  height: 0.95rem;
+  display: block;
+  height: 1.05em;
   max-width: 22rem;
+  margin: 0 auto;
   border-radius: 999px;
 }
 
@@ -2510,7 +2508,9 @@ img { display: block; max-width: 100%; }
   .playlist-hero {
     grid-template-columns: 1fr;
   }
-  .playlist-hero img {
+  .playlist-hero img,
+  .playlist-hero-ph,
+  .playlist-skeleton .skel-cover {
     max-width: 140px;
   }
   .login-panel {

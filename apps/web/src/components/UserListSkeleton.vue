@@ -10,12 +10,14 @@ withDefaults(
 
 <template>
   <div class="user-table" aria-busy="true" :aria-label="label">
-    <div v-for="n in rows" :key="n" class="user-row skel-row" aria-hidden="true">
-      <span class="skel skel-avatar" />
-      <span class="skel-meta">
+    <div v-for="n in rows" :key="n" class="user-row is-skel" aria-hidden="true">
+      <div class="user-avatar-wrap">
+        <span class="skel user-avatar" />
+      </div>
+      <div class="user-meta">
         <span class="skel skel-line" />
         <span class="skel skel-line short" />
-      </span>
+      </div>
     </div>
   </div>
 </template>

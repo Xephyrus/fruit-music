@@ -1,0 +1,32 @@
+# deps & build
+node_modules
+dist
+apps/web/dist
+services/api/bin
+coverage.out
+vendor
+.pnpm-store
+
+# generated / lock
+pnpm-lock.yaml
+*.exe
+
+# Go (gofmt)
+services/api
+tools
+
+# assets & static binaries
+*.svg
+*.png
+*.ico
+*.jpg
+*.jpeg
+*.webp
+*.woff
+*.woff2
+
+# env / local
+.env
+.env.*
+*.log
+tmp

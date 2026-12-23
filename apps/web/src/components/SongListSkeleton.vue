@@ -9,19 +9,23 @@ withDefaults(
 </script>
 
 <template>
-  <div
-    class="song-table playlist-skel-rows"
-    aria-busy="true"
-    :aria-label="label"
-  >
-    <div v-for="n in rows" :key="n" class="song-row skel-row" aria-hidden="true">
-      <span class="skel skel-idx" />
-      <span class="skel skel-thumb" />
-      <span class="skel-meta">
+  <!-- Mirror SongList DOM so .song-row media queries (dur hide, columns) apply. -->
+  <div class="song-table" aria-busy="true" :aria-label="label">
+    <div v-for="n in rows" :key="n" class="song-row is-skel" aria-hidden="true">
+      <span class="idx">
+        <span class="skel skel-idx" />
+      </span>
+      <span class="cover-wrap">
+        <span class="skel cover" />
+      </span>
+      <span class="title">
         <span class="skel skel-line" />
         <span class="skel skel-line short" />
       </span>
-      <span class="skel skel-dur" />
+      <span class="dur">
+        <span class="skel skel-dur" />
+      </span>
+      <span class="ops" />
     </div>
   </div>
 </template>

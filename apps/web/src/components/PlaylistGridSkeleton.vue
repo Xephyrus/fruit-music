@@ -9,15 +9,12 @@ withDefaults(
 </script>
 
 <template>
-  <div
-    class="playlist-grid home-skel-grid"
-    aria-busy="true"
-    :aria-label="label"
-  >
-    <div v-for="n in cards" :key="n" class="playlist-card skel-card" aria-hidden="true">
+  <!-- Reuse playlist-grid / playlist-card so column breakpoints stay in sync. -->
+  <div class="playlist-grid" aria-busy="true" :aria-label="label">
+    <div v-for="n in cards" :key="n" class="playlist-card is-skel" aria-hidden="true">
       <div class="skel skel-card-cover" />
-      <div class="skel skel-card-title" />
-      <div class="skel skel-card-sub" />
+      <h3><span class="skel skel-card-title" /></h3>
+      <small><span class="skel skel-card-sub" /></small>
     </div>
   </div>
 </template>
