@@ -100,7 +100,7 @@ img { display: block; max-width: 100%; }
 .app-root {
   position: relative;
   min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100svh;
   overflow: hidden;
 }
 
@@ -148,7 +148,7 @@ img { display: block; max-width: 100%; }
   grid-template-rows: var(--top) minmax(0, 1fr) var(--player);
   gap: var(--gap);
   height: 100vh;
-  height: 100dvh;
+  height: 100svh;
   max-width: 1680px;
   margin: 0 auto;
   padding: var(--gap);
@@ -2284,7 +2284,7 @@ img { display: block; max-width: 100%; }
     grid-template-columns: 1fr;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     height: 100vh;
-    height: 100dvh;
+    height: 100svh;
   }
   .side-rail {
     grid-row: auto;
