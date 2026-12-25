@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import PauseCircleIcon from './icons/PauseCircleIcon.vue'
 import PlayCircleIcon from './icons/PlayCircleIcon.vue'
@@ -33,7 +33,21 @@ const needsLogin = computed(
 )
 
 const volumeOpen = ref(false)
+const volumeRoot = ref<HTMLElement | null>(null)
 let leaveTimer = 0
+
+/** Desktop mouse: hover opens slider, click mutes. Touch: click toggles slider only. */
+function volumeUsesHover() {
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
+
+function closeVolume() {
+  if (leaveTimer) {
+    window.clearTimeout(leaveTimer)
+    leaveTimer = 0
+  }
+  volumeOpen.value = false
+}
 
 function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
@@ -171,6 +185,8 @@ function onVolumeTrackPointer(e: PointerEvent) {
 }
 
 function openVolume() {
+  // Touch browsers synthesize mouseenter before click; ignore or the click would toggle closed.
+  if (!volumeUsesHover()) return
   if (leaveTimer) {
     window.clearTimeout(leaveTimer)
     leaveTimer = 0
@@ -179,6 +195,7 @@ function openVolume() {
 }
 
 function scheduleCloseVolume() {
+  if (!volumeUsesHover()) return
   if (leaveTimer) window.clearTimeout(leaveTimer)
   leaveTimer = window.setTimeout(() => {
     volumeOpen.value = false
@@ -186,21 +203,36 @@ function scheduleCloseVolume() {
   }, 180)
 }
 
-function onVolumeIconClick() {
-  const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches
-  if (canHover) {
+function onVolumeIconClick(e: MouseEvent) {
+  e.stopPropagation()
+  if (volumeUsesHover()) {
     player.toggleMute()
     return
   }
   volumeOpen.value = !volumeOpen.value
 }
 
+/** Touch: dismiss volume popover when tapping outside. */
+function onDocPointerDown(e: PointerEvent) {
+  if (!volumeOpen.value || volumeUsesHover()) return
+  const root = volumeRoot.value
+  if (root && e.target instanceof Node && !root.contains(e.target)) {
+    closeVolume()
+  }
+}
+
+watch([lyricsOpen, queueOpen], ([lyrics, queue]) => {
+  if (lyrics || queue) closeVolume()
+})
+
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKeydown)
+  document.addEventListener('pointerdown', onDocPointerDown, true)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
+  document.removeEventListener('pointerdown', onDocPointerDown, true)
   if (leaveTimer) window.clearTimeout(leaveTimer)
 })
 </script>
@@ -275,6 +307,7 @@ onBeforeUnmount(() => {
         </button>
 
         <div
+          ref="volumeRoot"
           class="volume-ctl tool-volume"
           :class="{ open: volumeOpen }"
           @mouseenter="openVolume"
@@ -282,6 +315,7 @@ onBeforeUnmount(() => {
         >
           <div
             v-show="volumeOpen"
+            id="volume-popover"
             class="volume-popover"
             role="slider"
             aria-label="音量"
@@ -294,7 +328,7 @@ onBeforeUnmount(() => {
             <div
               class="volume-track"
               :title="`音量 ${volumePct}%`"
-              @pointerdown.prevent="onVolumeTrackPointer"
+              @pointerdown.prevent.stop="onVolumeTrackPointer"
             >
               <span class="volume-track-bg" aria-hidden="true" />
               <span class="volume-track-fg" aria-hidden="true" :style="{ height: volumePct + '%' }" />
@@ -305,7 +339,9 @@ onBeforeUnmount(() => {
           <button
             class="icon-btn"
             type="button"
-            :title="muted || volume <= 0.001 ? '取消静音' : '音量'"
+            :title="muted || volume <= 0.001 ? '取消静音' : volumeOpen ? '收起音量' : '音量'"
+            :aria-expanded="volumeOpen"
+            aria-controls="volume-popover"
             @click="onVolumeIconClick"
           >
             <i :class="volumeIcon" />

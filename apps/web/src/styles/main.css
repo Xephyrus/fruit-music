@@ -1652,6 +1652,15 @@ img { display: block; max-width: 100%; }
   overflow: visible;
   position: relative;
 }
+/* Expand vertical hit area without changing the visible bar */
+.progress-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  bottom: -12px;
+}
 .progress-track > i {
   display: block;
   height: 100%;
@@ -1721,6 +1730,7 @@ img { display: block; max-width: 100%; }
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 6;
 }
 .volume-popover {
   position: absolute;
@@ -1740,6 +1750,7 @@ img { display: block; max-width: 100%; }
   justify-content: center;
   z-index: 20;
   animation: volPop 0.16s var(--ease) both;
+  touch-action: none;
 }
 .volume-popover::after {
   content: '';
@@ -2279,13 +2290,29 @@ img { display: block; max-width: 100%; }
     grid-row: auto;
     flex-direction: row;
     justify-content: flex-start;
+    align-items: center;
     border-radius: 999px;
-    padding: 0.4rem 0.65rem;
+    padding: 0.35rem 0.55rem;
+    gap: 0.2rem;
     overflow-x: auto;
     scrollbar-width: none;
   }
   .side-rail::-webkit-scrollbar { display: none; }
-  .side-rail .logo { margin: 0 0.35rem 0 0; width: 36px; height: 36px; }
+  /* Keep logo and tab hit targets the same size so the bar doesn’t feel top-heavy */
+  .side-rail .logo {
+    margin: 0 0.25rem 0 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .side-rail .rail-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .side-rail .rail-btn i {
+    font-size: 1.2rem;
+  }
   .rail-spacer { display: none; }
   /* Side rail already shows the mark; hide duplicate chrome brand. */
   .chrome-brand {
@@ -2402,6 +2429,32 @@ img { display: block; max-width: 100%; }
   }
   .player-controls .tool-volume .icon-btn i {
     font-size: 1.15rem;
+  }
+  .volume-popover {
+    width: 44px;
+    height: 128px;
+    padding: 14px 0 12px;
+    bottom: calc(100% + 8px);
+  }
+  .volume-track-bg,
+  .volume-track-fg {
+    width: 5px;
+  }
+  .volume-thumb {
+    width: 16px;
+    height: 16px;
+  }
+  .progress-track {
+    height: 5px;
+  }
+  .progress-track::before {
+    top: -14px;
+    bottom: -14px;
+  }
+  .progress-track:hover .progress-thumb,
+  .progress-track:active .progress-thumb {
+    width: 14px;
+    height: 14px;
   }
   .lyric-panel,
   .queue-panel {
